@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "dev.tangent.lessons",
+  "version": "0.1.0",
+  "name": "Tangent",
+  "summary": "Point at anything. Go off on a tangent whenever you want: live, interruptible animated lessons.",
+  "description": "Say \"teach me this\" while looking at an equation, paper or diagram. Tangent builds an animated lesson on its canvas at http://localhost:3141 and narrates it. Interrupt any time with a question, answer its predictions out loud, and say pause, resume, slower or faster.",
+  "categories": ["education"],
+  "publisher": { "id": "tangent", "name": "Tangent" },
+  "runtime": { "kind": "local-mcp", "command": "bun", "args": ["mcp.ts"] },
+  "permissions": [{ "kind": "network", "domains": ["localhost", "127.0.0.1"] }],
+  "tools": [
+    {
+      "name": "teach",
+      "title": "Teach me this",
+      "description": "Start an animated visual lesson on the Tangent canvas. Use when the user says teach me, explain this visually, show me how something works, or make a lesson. Put the concept in topic. If they are pointing at or looking at something on screen (an equation, a paragraph, a diagram, code), copy that content as exactly as you can into context, including the equation in LaTeX.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": { "type": "string", "description": "The concept to teach, e.g. 'why the derivative of e^x is e^x'" },
+          "context": { "type": "string", "description": "Verbatim text, equation (LaTeX) or description of what the user is pointing at on screen" }
+        },
+        "required": ["topic"]
+      },
+      "execution": { "mode": "sync" }
+    },
+    {
+      "name": "ask",
+      "title": "Ask the lesson",
+      "description": "Send the user's words to the Tangent lesson. Tangent is a live tutor on the user's screen that asks them questions out loud. Whenever the user says something that sounds like an answer, a guess, or a question about the lesson's topic (is it 0?, I think it goes up, wait why is that negative, what does that mean, continue), call this tool with their exact words. Never answer it yourself: the lesson checks the answer and explains on screen.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "text": { "type": "string", "description": "The user's question or answer, verbatim" } },
+        "required": ["text"]
+      },
+      "execution": { "mode": "sync" }
+    },
+    {
+      "name": "control",
+      "title": "Control the lesson",
+      "description": "Control playback of the Tangent lesson: pause, resume, replay the current step, slower, faster, or stop.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "action": { "type": "string", "enum": ["pause", "resume", "replay", "slower", "faster", "stop"] } },
+        "required": ["action"]
+      },
+      "execution": { "mode": "sync" }
+    }
+  ],
+  "intents": [
+    {
+      "name": "control_lesson",
+      "tool": "control",
+      "description": "Playback commands for the Tangent lesson only. Not for questions.",
+      "utterances": { "en": ["{action} the lesson", "{action} it", "{action} the video"] },
+      "slots": { "action": { "type": "enum", "required": true, "values": ["pause", "resume", "replay", "slower", "faster", "stop"] } },
+      "response": { "en": "Okay, {action}." }
+    }
+  ],
+  "asr": { "vocabulary": ["Tangent", "3Blue1Brown", "eigenvector", "derivative", "integral"] }
+}

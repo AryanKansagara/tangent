@@ -1,0 +1,21 @@
+{
+  "name": "tangent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server.ts",
+    "check": "tsc --noEmit -p . && bun test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "katex": "0.19.1",
+    "latex.css": "1.14.0",
+    "mathjs": "15.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "5.9.3"
+  }
+}

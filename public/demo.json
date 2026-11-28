@@ -1,0 +1,60 @@
+{
+  "title": "Why the derivative of sin is cos",
+  "topic": "why the derivative of sin x is cos x",
+  "beats": [
+    {
+      "say": "Here's the sine wave. The question is: how steep is it, at every point?",
+      "actions": [
+        { "op": "axes", "id": "ax", "x": [-4, 4], "y": [-2.25, 2.25], "grid": true },
+        { "op": "plot", "id": "f", "fn": "sin(x)", "color": "blue", "label": "\\sin x" },
+        { "op": "tex", "id": "q", "tex": "\\frac{d}{dx}\\sin x = \\;?", "pos": "top" }
+      ]
+    },
+    {
+      "say": "Put a point on the curve, and draw the line that just touches it. Its slope is the derivative there.",
+      "actions": [
+        { "op": "dot", "id": "p", "at": [-2, -0.909], "color": "yellow" },
+        { "op": "line", "id": "t", "from": [-3, -1.325], "to": [-1, -0.493], "color": "yellow" }
+      ]
+    },
+    {
+      "say": "Now slide it toward zero. The slope climbs, and right at zero it's exactly one.",
+      "actions": [
+        { "op": "update", "id": "p", "at": [0, 0] },
+        { "op": "update", "id": "t", "from": [-1, -1], "to": [1, 1] },
+        { "op": "dot", "id": "s0", "at": [0, 1], "color": "green", "label": "1" }
+      ]
+    },
+    {
+      "say": "Keep sliding to the top of the hill, where x is pi over two.",
+      "actions": [
+        { "op": "update", "id": "p", "at": [1.571, 1] },
+        { "op": "update", "id": "t", "from": [0.571, 1], "to": [2.571, 1] }
+      ],
+      "predict": "Before I show you: what's the slope right at the top of the hill?"
+    },
+    {
+      "say": "Flat. Zero. Let's record each slope as a green dot at the same x.",
+      "actions": [
+        { "op": "dot", "id": "s1", "at": [1.571, 0], "color": "green" },
+        { "op": "dot", "id": "s2", "at": [-2, -0.416], "color": "green" },
+        { "op": "highlight", "id": "s0" }
+      ]
+    },
+    {
+      "say": "Do that everywhere, and the slopes trace out a wave of their own.",
+      "actions": [
+        { "op": "plot", "id": "g", "fn": "cos(x)", "color": "green", "label": "?" },
+        { "op": "remove", "id": "t" }
+      ]
+    },
+    {
+      "say": "It's the cosine. The slope of sine, at every point, is cosine.",
+      "actions": [
+        { "op": "update", "id": "g", "label": "\\cos x" },
+        { "op": "update", "id": "q", "tex": "\\frac{d}{dx}\\sin x = \\cos x" },
+        { "op": "highlight", "id": "g" }
+      ]
+    }
+  ]
+}
