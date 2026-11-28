@@ -78,6 +78,23 @@ body[data-mode="planning"] #caption, body[data-mode="asking"] #caption { animati
 #dots .aside { border-radius: 2px; border-color: var(--yellow); }
 #dots .predict { border-color: var(--red); }
 #status { color: var(--muted); font-style: italic; font-size: .9rem; }
+#progress { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#focus[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
+
+/* focus view: nothing but the canvas, a large caption and progress. Space pauses, F or Esc leaves. */
+body[data-view="player"][data-focus="1"] header,
+body[data-view="player"][data-focus="1"] .player-head,
+body[data-view="player"][data-focus="1"] #askForm,
+body[data-view="player"][data-focus="1"] #dots,
+body[data-view="player"][data-focus="1"] .bar button:not(#focus, #mic),
+body[data-view="player"][data-focus="1"] #speed,
+body[data-view="player"][data-focus="1"] #unmute { display: none; }
+body[data-view="player"][data-focus="1"] { background: var(--stage); }
+body[data-view="player"][data-focus="1"] #player { max-width: none; min-height: 100vh; padding: 2vh 3vw; display: flex; flex-direction: column; justify-content: center; }
+body[data-view="player"][data-focus="1"] #stage { width: min(100%, calc((100vh - 15rem) * 16 / 9)); /* leaves room for a 3-line caption and the bar */ margin: 0 auto; box-shadow: none; }
+body[data-view="player"][data-focus="1"] #caption { font-size: clamp(1.4rem, 2.3vw, 2.3rem); line-height: 1.4; max-width: 46ch; margin: 1.2rem auto .8rem; }
+body[data-view="player"][data-focus="1"] .bar { justify-content: center; opacity: .45; transition: opacity .3s; }
+body[data-view="player"][data-focus="1"] .bar:hover, body[data-view="player"][data-focus="1"] .bar:focus-within { opacity: 1; }
 
 button, input { font: inherit; color: var(--ink); }
 button { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: .3em .9em; cursor: pointer; }

@@ -115,7 +115,20 @@ function dots() {
   const beats = S.lesson?.beats ?? [];
   $("#dots").innerHTML = beats.map((b, i) => b.skipped ? "" :
     `<span class="${[i < S.i ? "done" : "", i === S.i ? "now" : "", b.aside ? "aside" : "", b.predict ? "predict" : ""].join(" ")}"></span>`).join("");
+  const live = beats.filter((b) => !b.skipped).length, at = beats.slice(0, S.i + 1).filter((b) => !b.skipped).length;
+  $("#progress").textContent = live ? `Step ${Math.min(at, live)} of ${live}${streams.size ? "+" : ""}` : "";
 }
+
+// ---------- focus view: only the canvas, a large caption and progress, ideally full screen
+function setFocus(on) {
+  document.body.dataset.focus = on ? "1" : "";
+  $("#focus").setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem("tangent.focus", on ? "1" : ""); } catch {} // remembered per browser
+  if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); // needs a click or key press
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+// Esc in full screen is handled by the browser: leaving full screen leaves focus view too.
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.dataset.focus) setFocus(false); });
 
 /** POSTs and feeds each streamed JSON line to onLine as it arrives. */
 async function stream(path, body, onLine, signal) {
@@ -417,10 +430,14 @@ $("#play").onclick = () => control(S.mode === "playing" ? "pause" : S.mode === "
 $("#mic").onclick = () => (rec ? rec.stop() : listen());
 $("#slower").onclick = () => control("slower");
 $("#faster").onclick = () => control("faster");
+$("#focus").onclick = () => setFocus(!document.body.dataset.focus);
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest("input") || document.body.dataset.view !== "player") return;
+  if (e.target.closest?.("input") || document.body.dataset.view !== "player" || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === "Space") { e.preventDefault(); $("#play").click(); }
+  else if (e.code === "KeyF") setFocus(!document.body.dataset.focus);
+  else if (e.code === "Escape" && document.body.dataset.focus) setFocus(false);
 });
+try { if (localStorage.getItem("tangent.focus")) setFocus(true); } catch {}
 
 // Chrome won't play audio on a page nobody has clicked, and voice-started lessons never click. Ask once.
 if (!navigator.userActivation?.hasBeenActive) {
