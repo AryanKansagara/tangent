@@ -432,8 +432,17 @@ addEventListener("hashchange", route);
 const es = new EventSource("/events");
 es.onopen = () => ($("#voiceos").dataset.on = "1");
 es.onerror = () => ($("#voiceos").dataset.on = "");
+// A brief notice so it's visible that a command came from VoiceOS, not the page.
+function voiceToast(text) {
+  const t = Object.assign(document.createElement("div"), { className: "voice-toast", textContent: text });
+  t.setAttribute("role", "status");
+  document.body.append(t);
+  setTimeout(() => t.classList.add("out"), 2600);
+  setTimeout(() => t.remove(), 3200);
+}
 es.onmessage = (m) => {
   const ev = JSON.parse(m.data);
+  voiceToast(`VoiceOS → ${ev.type === "teach" ? `teach: ${ev.topic}` : ev.type === "ask" ? `“${ev.text}”` : ev.action}`);
   if (ev.type === "teach") teach(ev.topic, ev.context);
   else if (ev.type === "ask") interrupt(ev.text);
   else if (ev.type === "control") control(ev.action);
@@ -483,13 +492,6 @@ $("#theme").onclick = () => {
   scene.draw(); // the canvas has its own palette per look
 };
 syncTheme();
-
-// Chrome won't play audio on a page nobody has clicked, and voice-started lessons never click. Ask once.
-if (!navigator.userActivation?.hasBeenActive) {
-  const b = Object.assign(document.createElement("button"), { id: "unmute", textContent: "Click once to turn on the narrator" });
-  addEventListener("pointerdown", () => b.remove(), { once: true });
-  document.body.append(b);
-}
 
 setMode("idle");
 window.tangent = { S, scene, teach, interrupt, control }; // handy from the console

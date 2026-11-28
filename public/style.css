@@ -94,7 +94,6 @@ body[data-view="player"][data-focus="1"] #dots,
 body[data-view="player"][data-focus="1"] .bar button:not(#focus, #mic),
 body[data-view="player"][data-focus="1"] #speed,
 body[data-view="player"][data-focus="1"] #voice,
-body[data-view="player"][data-focus="1"] #unmute { display: none; }
 body[data-view="player"][data-focus="1"] { background: var(--stage); }
 body[data-view="player"][data-focus="1"] #player { max-width: none; min-height: 100vh; padding: 2vh 3vw; display: flex; flex-direction: column; justify-content: center; }
 body[data-view="player"][data-focus="1"] #stage { width: min(100%, calc((100vh - 15rem) * 16 / 9)); /* leaves room for a 3-line caption and the bar */ margin: 0 auto; box-shadow: none; }
@@ -106,8 +105,6 @@ button, input { font: inherit; color: var(--ink); }
 button { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: .3em .9em; cursor: pointer; }
 button:hover { border-color: var(--blue); }
 #mic.on { border-color: var(--red); color: var(--red); animation: breathe 1.2s ease-in-out infinite; }
-#unmute { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 10; padding: .7em 1.4em;
-  border-color: var(--blue); box-shadow: 0 8px 30px #000a; font-size: 1.05rem; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 input:not([type=file]) { width: 100%; background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: .45em .6em; margin-bottom: .5rem; }
 .file { display: block; font-size: .85rem; color: var(--muted); margin: .7rem 0 .9rem; }
@@ -121,3 +118,10 @@ input:not([type=file]) { width: 100%; background: var(--paper); border: 1px soli
   font: 1.45cqw/1.55 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); text-align: left; white-space: pre; }
 .lbl.code div { padding: 0 1em; border-left: 3px solid transparent; transition: background .3s, border-color .3s; }
 .lbl.code div.on { background: color-mix(in srgb, var(--hl) 22%, transparent); border-left-color: var(--hl); }
+
+.voice-toast { position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); z-index: 20; max-width: min(90vw, 640px);
+  padding: .5em 1.1em; border-radius: 999px; background: #111; color: #fff; font-size: .95rem; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; box-shadow: 0 6px 24px #0006; animation: toast-in .25s ease-out; transition: opacity .5s; }
+.voice-toast::before { content: "●"; color: #83C167; margin-right: .5em; }
+.voice-toast.out { opacity: 0; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -8px); } }

@@ -71,7 +71,6 @@
 :root[data-theme="mono"] #caption .you { font-variant: normal; text-transform: uppercase; font-weight: 800; color: var(--accent); }
 :root[data-theme="mono"] #dots span { border-radius: 0; border-width: var(--bt); border-color: var(--muted); }
 :root[data-theme="mono"] #dots .now { background: var(--accent); border-color: var(--accent); }
-:root[data-theme="mono"] #unmute { border-radius: 0; background: var(--ink); color: var(--bg); box-shadow: 4px 4px 0 var(--accent); }
 :root[data-theme="mono"] #voiceos { text-transform: uppercase; font-size: .75rem; letter-spacing: .06em; }
 :root[data-theme="mono"] .lbl.code { border-radius: 0; border: var(--bt) solid var(--ink); }
 :root[data-theme="mono"][data-theme] body[data-view="player"][data-focus="1"] #stage { box-shadow: none; }

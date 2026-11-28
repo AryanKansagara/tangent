@@ -38,7 +38,6 @@
 }
 :root[data-theme="sketch"] button:hover, :root[data-theme="sketch"] .file input:hover::file-selector-button { color: var(--ink); border-color: #1f1b1655; }
 :root[data-theme="sketch"] .ask-row button, :root[data-theme="sketch"] #focus[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-:root[data-theme="sketch"] #unmute { background: var(--ink); color: var(--bg); border-color: var(--ink); box-shadow: 0 8px 24px #1f1b1630; }
 :root[data-theme="sketch"] #mic.on { color: var(--red); border-color: var(--red); }
 :root[data-theme="sketch"] input:not([type=file]) { background: #fffdf6; color: var(--ink); border: 1px solid #1f1b1626; border-radius: 6px; font: 400 1rem/1.4 "Fraunces", serif; }
 :root[data-theme="sketch"] .ask-row input:not([type=file]) { font-size: 1.2rem; }
