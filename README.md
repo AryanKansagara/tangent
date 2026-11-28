@@ -1,4 +1,4 @@
-# Tangent - Can Tutor Hackathon
+# Tangent - CANTutor Hackathon
 
 <div align="center">
   <br />
