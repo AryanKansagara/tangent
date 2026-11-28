@@ -1,19 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="sketch">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tangent</title>
   <link rel="stylesheet" href="/vendor/katex/katex.min.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/mono.css">
+  <link rel="stylesheet" href="/sketch.css">
+  <!-- look before first paint: ?theme=serif|mono|sketch, else the remembered choice, else the server's default -->
+  <script>try { const t = new URLSearchParams(location.search).get("theme") ?? localStorage.getItem("tangent.theme"); if (t === "serif") delete document.documentElement.dataset.theme; else if (t === "mono" || t === "sketch") document.documentElement.dataset.theme = t; } catch {}</script>
+  <script src="/vendor/rough-notation/rough-notation.iife.js"></script>
   <script src="/vendor/katex/katex.min.js"></script>
   <script src="/vendor/mathjs/math.js"></script>
+  <script src="/vendor/d3/d3.min.js"></script>
+  <script src="/vendor/topojson/topojson-client.min.js"></script>
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/marks.js"></script>
 </head>
 <body data-mode="idle" data-view="library">
   <header>
     <h1><a href="#/">Tangent</a></h1>
     <p class="subtitle">Point at anything. Go off on a tangent whenever you want.</p>
+    <button id="theme" type="button" title="Switch look: serif, mono or sketch">Look</button>
     <span id="voiceos" title="Connected to the Tangent server; VoiceOS commands arrive here">VoiceOS</span>
   </header>
 
@@ -21,7 +30,7 @@
     <form id="teachForm">
       <h2>What do you want to understand?</h2>
       <div class="ask-row">
-        <input id="topic" placeholder="Why is merge sort O(n log n)?" autocomplete="off" aria-label="Topic">
+        <input id="topic" placeholder="Why did the Roman Empire split in two?" autocomplete="off" aria-label="Topic">
         <button type="submit">Teach me</button>
       </div>
       <label class="file">or start from a paper, screenshot or code <input id="file" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"></label>
@@ -36,6 +45,8 @@
           <button type="button" data-subject="" class="on">All</button>
           <button type="button" data-subject="math">Maths</button>
           <button type="button" data-subject="cs">Computer science</button>
+          <button type="button" data-subject="history">History</button>
+          <button type="button" data-subject="geography">Geography</button>
         </nav>
       </div>
       <ul id="lessons" class="cards"></ul>
@@ -49,7 +60,7 @@
     </div>
     <div id="stage">
       <svg viewBox="0 0 1600 900" role="img" aria-label="Lesson canvas">
-        <defs><filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        <defs><filter id="pencil" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter><filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
         <g id="content"></g>
       </svg>
       <div id="overlay"></div>
@@ -61,6 +72,7 @@
       <button id="slower" type="button" aria-label="Slower">−</button>
       <span id="speed">1.00×</span>
       <button id="faster" type="button" aria-label="Faster">+</button>
+      <select id="voice" aria-label="Narrator voice" title="Narrator voice"></select>
       <button id="focus" type="button" title="Focus view: just the canvas and captions (F)" aria-pressed="false">Focus</button>
       <div id="dots" aria-hidden="true"></div>
       <span id="progress"></span>

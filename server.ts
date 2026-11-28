@@ -56,10 +56,43 @@ function ndjson(lines: AsyncIterable<object>) {
   }), { headers: { "content-type": "application/x-ndjson", "cache-control": "no-cache" } });
 }
 
-// ---------- narration. Gemini voices (the ones VoiceOS uses) if GEMINI_API_KEY is set, else ElevenLabs.
+// ---------- narration. The learner picks a voice; Gemini voices come first, and each has an ElevenLabs stand-in
+// of a similar voice that takes over when Gemini is out of quota, so the narrator doesn't change character.
 // Every line is saved under data/tts, so replays and rehearsals are instant and cost nothing.
 const TTS_DIR = `${import.meta.dir}/data/tts`;
-const ttsProvider = () => process.env.TTS_PROVIDER ?? (process.env.GEMINI_API_KEY ? "gemini" : process.env.ELEVENLABS_API_KEY ? "elevenlabs" : null);
+// Gemini keys (GEMINI_API_KEY plus a comma-separated GEMINI_API_KEYS) are used in turn. A key that runs out of
+// quota (429) is set aside for 15 minutes; when every key is out, ElevenLabs narrates instead of the browser voice.
+// ponytail: pauses live in memory, so a restart retries every key once; persist them if that ever matters.
+const keyPausedUntil = new Map<string, number>();
+let keyTurn = 0;
+const geminiKeys = () => [...new Set([process.env.GEMINI_API_KEY, ...(process.env.GEMINI_API_KEYS ?? "").split(",")].map((k) => k?.trim()).filter((k): k is string => !!k))];
+const liveGeminiKeys = () => geminiKeys().filter((k) => (keyPausedUntil.get(k) ?? 0) < Date.now());
+const keyName = (k: string) => `key ${geminiKeys().indexOf(k) + 1} (…${k.slice(-4)})`;
+const ttsProvider = () => {
+  const gemini = liveGeminiKeys().length > 0, eleven = !!process.env.ELEVENLABS_API_KEY;
+  if (process.env.TTS_PROVIDER === "elevenlabs" || (process.env.TTS_PROVIDER === "gemini" && !gemini && eleven)) return eleven ? "elevenlabs" : null;
+  return gemini ? "gemini" : eleven ? "elevenlabs" : geminiKeys().length ? "gemini" : null;
+};
+
+const EL = { alice: "Xb7hH8MSUJpSbSDYk0k2", matilda: "XrExE9yKIg1WjnnlVkGX", sarah: "EXAVITQu4vr4xnSDxMaL", jessica: "cgSgspJ2msm6clMCkdW9",
+  bella: "hpp4J3VqNfWAUOO0d1Us", george: "JBFqnCBsd6RMkjVDRZzb", daniel: "onwK4e9ZLuTAKqWW03F9", chris: "iP95p4xoKVk53GoZ742B" };
+type Voice = { id: string; name: string; note: string; gemini?: string; eleven: string };
+const VOICES: Voice[] = [
+  { id: "gemini:Zephyr", name: "Zephyr", note: "bright, female", gemini: "Zephyr", eleven: EL.alice },
+  { id: "gemini:Kore", name: "Kore", note: "firm, female", gemini: "Kore", eleven: EL.matilda },
+  { id: "gemini:Aoede", name: "Aoede", note: "breezy, female", gemini: "Aoede", eleven: EL.sarah },
+  { id: "gemini:Leda", name: "Leda", note: "youthful, female", gemini: "Leda", eleven: EL.jessica },
+  { id: "gemini:Sulafat", name: "Sulafat", note: "warm, female", gemini: "Sulafat", eleven: EL.bella },
+  { id: "gemini:Charon", name: "Charon", note: "informative, male", gemini: "Charon", eleven: EL.daniel },
+  { id: "gemini:Puck", name: "Puck", note: "upbeat, male", gemini: "Puck", eleven: EL.chris },
+  { id: "gemini:Iapetus", name: "Iapetus", note: "clear, male", gemini: "Iapetus", eleven: EL.george },
+  { id: "eleven:alice", name: "Alice", note: "clear British educator, female", eleven: EL.alice },
+  { id: "eleven:matilda", name: "Matilda", note: "knowledgeable, female", eleven: EL.matilda },
+  { id: "eleven:george", name: "George", note: "warm British storyteller, male", eleven: EL.george },
+  { id: "eleven:daniel", name: "Daniel", note: "steady broadcaster, male", eleven: EL.daniel },
+];
+const DEFAULT_VOICE = process.env.TANGENT_VOICE ?? "gemini:Zephyr";
+const voiceById = (id: string | null) => VOICES.find((v) => v.id === id) ?? VOICES.find((v) => v.id === DEFAULT_VOICE) ?? VOICES[0];
 
 function wavHeader(dataBytes: number) { // 24 kHz, mono, 16-bit PCM: what Gemini speech returns
   const h = new DataView(new ArrayBuffer(44)), str = (o: number, t: string) => [...t].forEach((ch, i) => h.setUint8(o + i, ch.charCodeAt(0)));
@@ -69,12 +102,13 @@ function wavHeader(dataBytes: number) { // 24 kHz, mono, 16-bit PCM: what Gemini
   return new Uint8Array(h.buffer);
 }
 
-async function tts(text: string): Promise<Response> {
-  const provider = ttsProvider();
+async function tts(text: string, voiceId: string | null = null, backup = false): Promise<Response> {
+  const v = voiceById(voiceId);
+  const provider = backup || !v.gemini ? (process.env.ELEVENLABS_API_KEY ? "elevenlabs" : null) : ttsProvider();
   if (!provider) return new Response("no narrator key", { status: 501 });
   if (!text) return new Response(null, { status: 204 }); // the page's "is there a narrator?" probe
   const gemini = provider === "gemini";
-  const voice = gemini ? process.env.GEMINI_VOICE ?? "Zephyr" : process.env.ELEVENLABS_VOICE_ID ?? "JBFqnCBsd6RMkjVDRZzb";
+  const voice = gemini ? v.gemini! : v.eleven; // a Gemini voice that can't be used falls back to its ElevenLabs stand-in
   const model = gemini ? process.env.GEMINI_TTS_MODEL ?? "gemini-3.8-flash-lite-tts" : process.env.ELEVENLABS_MODEL ?? "eleven_flash_v2_5";
   const file = `${TTS_DIR}/${createHash("sha1").update([provider, voice, model, text].join("|")).digest("hex")}.${gemini ? "wav" : "mp3"}`;
   if (await Bun.file(file).exists()) return new Response(Bun.file(file));
@@ -92,16 +126,30 @@ async function tts(text: string): Promise<Response> {
     return new Response(bytes, { headers: { "content-type": "audio/mpeg" } });
   }
 
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
-    method: "POST",
-    headers: { "x-goog-api-key": process.env.GEMINI_API_KEY!, "content-type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text }] }],
-      generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-    }),
-    signal: AbortSignal.timeout(30000),
-  });
-  if (!r.ok || !r.body) return console.error("[tts] gemini", r.status, (await r.text()).slice(0, 200)), new Response("tts failed", { status: 502 });
+  // Spread lines across the live keys, starting from a different one each time; skip any that are out of quota.
+  const live = liveGeminiKeys(), start = keyTurn++;
+  let r: Response | null = null;
+  for (let k = 0; k < live.length; k++) {
+    const key = live[(start + k) % live.length];
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+      }),
+      signal: AbortSignal.timeout(30000),
+    });
+    if (r.ok && r.body) break;
+    const body = await r.text(), detail = body.slice(0, 160).replace(/\s+/g, " ");
+    if (r.status !== 429) { console.error(`[tts] gemini ${keyName(key)}: ${r.status} ${detail}`); r = null; break; }
+    // Google says when the quota comes back ("Please retry in 12h54m16s"); rest the key until then, else 15 minutes.
+    const m = body.match(/retry in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/), rest = m ? ((+(m[1] ?? 0) * 60 + +(m[2] ?? 0)) * 60 + +(m[3] ?? 0)) * 1000 : 0;
+    keyPausedUntil.set(key, Date.now() + (rest || 15 * 60_000));
+    console.warn(`[tts] gemini ${keyName(key)} is out of quota; resting it ${rest ? `until ${new Date(Date.now() + rest).toLocaleTimeString()}` : "for 15 minutes"} (${liveGeminiKeys().length} of ${geminiKeys().length} keys left)`);
+    r = null;
+  }
+  if (!r?.body) return process.env.ELEVENLABS_API_KEY ? tts(text, v.id, true) : new Response("tts failed", { status: 502 });
   const upstream = r.body.pipeThrough(new TextDecoderStream()).getReader();
   // Pass the audio on as it arrives (first sound in about a second) under a WAV header of unknown length.
   return new Response(new ReadableStream({
@@ -136,8 +184,30 @@ async function tts(text: string): Promise<Response> {
   }), { headers: { "content-type": "audio/wav", "cache-control": "no-store" } });
 }
 
-const STATIC: Record<string, string> = { "/": "index.html", "/app.js": "app.js", "/scene.js": "scene.js", "/style.css": "style.css", "/demo.json": "demo.json" };
-const VENDOR: [string, string][] = [["/vendor/katex/", "katex/dist"], ["/vendor/mathjs/", "mathjs/lib/browser"], ["/vendor/fonts/", "latex.css/fonts"]];
+const STATIC: Record<string, string> = { "/": "index.html", "/app.js": "app.js", "/scene.js": "scene.js", "/style.css": "style.css", "/mono.css": "mono.css", "/sketch.css": "sketch.css", "/marks.js": "marks.js", "/demo.json": "demo.json" };
+const VENDOR: [string, string][] = [
+  ["/vendor/katex/", "katex/dist"], ["/vendor/mathjs/", "mathjs/lib/browser"], ["/vendor/fonts/", "latex.css/fonts"],
+  ["/vendor/d3/", "d3/dist"], ["/vendor/jbm/", "@fontsource/jetbrains-mono/files"],
+  ["/vendor/fraunces/", "@fontsource-variable/fraunces/files"], ["/vendor/instrument/", "@fontsource/instrument-serif/files"],
+  ["/vendor/caveat/", "@fontsource/caveat/files"], ["/vendor/rough-notation/", "rough-notation/lib"], ["/vendor/topojson/", "topojson-client/dist"], ["/vendor/atlas/", "world-atlas"],
+];
+
+// Historical borders: aourednik/historical-basemaps (GPL-3.0), one world snapshot per listed year.
+// Downloaded on first use and cached in data/borders (git-ignored), so the data isn't redistributed with this repo.
+const SNAPSHOTS = [-123000, -10000, -8000, -5000, -4000, -3000, -2000, -1500, -1000, -700, -500, -400, -323, -300, -200, -100, -1,
+  100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1279, 1300, 1400, 1492, 1500, 1530, 1600, 1650, 1700, 1715,
+  1783, 1800, 1815, 1878, 1880, 1900, 1914, 1920, 1930, 1938, 1945, 1960, 1994, 2000, 2010];
+const BORDERS = `${import.meta.dir}/data/borders`;
+async function bordersFor(year: number): Promise<Response> {
+  const snap = SNAPSHOTS.findLast((y) => y <= year) ?? SNAPSHOTS[0]; // the map as it stood at that time
+  const name = `world_${snap < 0 ? `bc${-snap}` : snap}.geojson`, f = Bun.file(`${BORDERS}/${name}`);
+  if (!(await f.exists())) {
+    const r = await fetch(`https://raw.githubusercontent.com/aourednik/historical-basemaps/master/geojson/${name}`, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) return new Response("borders unavailable", { status: 502 });
+    await Bun.write(f, await r.arrayBuffer());
+  }
+  return new Response(f, { headers: { "content-type": "application/geo+json", "x-snapshot-year": String(snap) } });
+}
 
 async function api(path: string, body: any): Promise<Response> {
   switch (path) {
@@ -180,7 +250,14 @@ Bun.serve({
       }).connect(transport);
       return transport.handleRequest(req);
     }
-    if (pathname === "/api/tts") return tts((new URL(req.url).searchParams.get("t") ?? "").slice(0, 2000));
+    if (pathname === "/api/tts") { const q = new URL(req.url).searchParams; return tts((q.get("t") ?? "").slice(0, 2000), q.get("v")); }
+    if (pathname === "/api/voices") return Response.json({
+      default: voiceById(null).id,
+      geminiReady: liveGeminiKeys().length > 0, // false while every key is out of quota: Gemini voices use their stand-ins
+      voices: VOICES.filter((v) => (v.gemini && geminiKeys().length) || process.env.ELEVENLABS_API_KEY).map(({ id, name, note, gemini }) => ({ id, name, note, provider: gemini ? "gemini" : "elevenlabs" })),
+    });
+    const year = pathname.match(/^\/api\/borders\/(-?\d{1,6})$/)?.[1];
+    if (year) return bordersFor(Number(year)).catch((e) => (console.error("/api/borders", e), new Response("borders unavailable", { status: 502 })));
     if (pathname === "/api/lessons" && req.method === "GET")
       return Response.json((await allLessons()).map(({ beats, ...l }) => ({ ...l, beatCount: beats.length })));
     const id = pathname.match(/^\/api\/lessons\/([^/]+)$/)?.[1];
@@ -204,6 +281,9 @@ Bun.serve({
       }
     }
     const file = STATIC[pathname];
+    // TANGENT_THEME=mono|sketch overrides the default look (sketch, set in index.html) for this server.
+    if (file === "index.html" && /^(mono|sketch)$/.test(process.env.TANGENT_THEME ?? ""))
+      return new Response((await Bun.file(`${import.meta.dir}/public/${file}`).text()).replace(/<html lang="en"[^>]*>/, `<html lang="en" data-theme="${process.env.TANGENT_THEME}">`), { headers: { "content-type": "text/html;charset=utf-8" } });
     if (file) return new Response(Bun.file(`${import.meta.dir}/public/${file}`));
     // Vendored libraries, served locally so the demo works offline.
     for (const [prefix, dir] of VENDOR) {

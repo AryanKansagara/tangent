@@ -6,7 +6,13 @@ Live, interruptible 3Blue1Brown-style lessons from anything, driven by voice thr
 
 Say "teach me this" while looking at an equation, paper or code. Claude plans the lesson as beats (one spoken sentence + animation each) and streams them, so the canvas starts drawing and narrating after a few seconds. Interrupt any time with a question and the answer is slotted in. Mid-lesson it asks you to predict what happens next; a wrong guess gets animated so you see where it breaks. Every lesson is saved to your library and replays instantly.
 
-Built for maths and computer science: plots, vectors, grid transformations, arrays with pointers and swaps, code tracing, trees and graphs.
+Subjects and what it can draw:
+- **Maths:** plots, shaded areas, vectors, grid transformations.
+- **Computer science:** arrays with pointers and swaps, code tracing, trees and graphs.
+- **Geography:** a world map that pans and zooms, shaded countries, cities, and routes that draw themselves (rivers, trade routes, voyages).
+- **History:** a timeline with a moving "now" marker, and borders as they stood in that year. Facts are checked with web search and sources are listed at the end.
+
+Historical borders come from [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0). They are downloaded on first use into `data/borders` and are not part of this repo. Today's borders are Natural Earth via `world-atlas`.
 
 ## Run
 
@@ -20,8 +26,11 @@ echo "GEMINI_API_KEY=AIza..." >> .env       # narrator: Google's Gemini voices (
 #   TTS_PROVIDER=elevenlabs to prefer ElevenLabs; ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL
 #   TANGENT_REPLY_MODEL (default claude-haiku-5-5; claude-opus-5-5 is more careful but ~4 s slower to answer)
 #   TANGENT_SPEED=standard turns off Opus fast mode for lesson planning (fast is ~2.5x quicker at 2x price)
+#   TANGENT_WEB_SEARCH=off stops history/geography lessons looking facts up (faster start, no sources)
 bun start                       # http://localhost:3141
 ```
+
+The default look is "sketch" (paper, pencil marks that draw themselves as the lesson moves); the **Look** button in the header switches to serif or mono, and `?theme=` sets it.
 
 `http://localhost:3141/?demo` plays a bundled lesson with no API call: an offline fallback for demos.
 

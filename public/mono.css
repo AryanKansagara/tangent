@@ -1,0 +1,81 @@
+/* "Mono" theme, after The Monospace Web: JetBrains Mono, a 1.2rem line grid, square 2px ink rules,
+   a double rule under the header, and a warm ink palette with one orange accent.
+   Applies only when <html data-theme="mono">; toggled from the header and remembered per browser. */
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(/vendor/jbm/jetbrains-mono-latin-500-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; font-style: italic; src: url(/vendor/jbm/jetbrains-mono-latin-500-italic.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; font-weight: 600; src: url(/vendor/jbm/jetbrains-mono-latin-600-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; font-weight: 800; src: url(/vendor/jbm/jetbrains-mono-latin-800-normal.woff2) format("woff2"); font-display: swap; }
+
+:root[data-theme="mono"] {
+  --lh: 1.2rem; --bt: 2px;
+  --bg: #12110f; --paper: #23211d; --ink: #ece6d8; --muted: #8f897c; --rule: #ece6d8;
+  --accent: #fb923c; --blue: #fb923c; --stage: #0b0b0e;
+}
+:root[data-theme="mono"] body { font: 500 16px/var(--lh) "JetBrains Mono", ui-monospace, Menlo, monospace; font-variant-ligatures: none; }
+:root[data-theme="mono"] main { max-width: min(120ch, 100%); }
+
+/* header: uppercase title, a double rule underneath, like a printout's masthead */
+:root[data-theme="mono"] header { align-items: center; padding: var(--lh) 2ch; border-bottom: 6px double var(--ink); }
+:root[data-theme="mono"] h1 { font-size: 1.6rem; line-height: calc(2 * var(--lh)); font-variant: normal; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+:root[data-theme="mono"] .subtitle { font-style: normal; }
+:root[data-theme="mono"] .subtitle::before { content: "// "; color: var(--accent); }
+:root[data-theme="mono"] h2 { font-variant: normal; text-transform: uppercase; font-weight: 800; font-size: .85rem; letter-spacing: .08em; color: var(--ink); }
+
+/* the prompt reads like a terminal line, with a blinking block cursor */
+:root[data-theme="mono"] #teachForm h2 { font-style: normal; font-weight: 800; font-size: 1.25rem; line-height: calc(2 * var(--lh)); text-transform: none; letter-spacing: 0; }
+:root[data-theme="mono"] #teachForm h2::before { content: "> "; color: var(--accent); }
+:root[data-theme="mono"] #teachForm h2::after { content: "█"; color: var(--accent); margin-left: .2ch; animation: mono-blink 1.1s steps(1) infinite; }
+@keyframes mono-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { :root[data-theme="mono"] #teachForm h2::after { animation: none; } }
+
+/* every control: square, 2px ink border, two lines tall; pressing nudges it like a key */
+:root[data-theme="mono"] button,
+:root[data-theme="mono"] input:not([type=file]),
+:root[data-theme="mono"] #voice,
+:root[data-theme="mono"] .file input::file-selector-button {
+  border: var(--bt) solid var(--ink); border-radius: 0; background: transparent; color: var(--ink);
+  font: inherit; font-weight: 600; line-height: var(--lh); padding: calc(var(--lh) / 2 - var(--bt)) calc(1ch - var(--bt));
+}
+:root[data-theme="mono"] input:not([type=file]) { font-weight: 500; background: var(--bg); }
+:root[data-theme="mono"] .ask-row input:not([type=file]) { font-size: 1rem; padding: calc(var(--lh) / 2 - var(--bt)) calc(1ch - var(--bt)); }
+:root[data-theme="mono"] button:hover, :root[data-theme="mono"] .file input:hover::file-selector-button { background: var(--paper); border-color: var(--ink); }
+:root[data-theme="mono"] button:active { transform: translate(var(--bt), var(--bt)); }
+:root[data-theme="mono"] .ask-row button, :root[data-theme="mono"] #focus[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+:root[data-theme="mono"] .ask-row button:hover { background: var(--accent); border-color: var(--accent); }
+:root[data-theme="mono"] button:focus-visible, :root[data-theme="mono"] input:focus-visible, :root[data-theme="mono"] #voice:focus-visible,
+:root[data-theme="mono"] .cards a:focus-visible { outline: var(--bt) dashed var(--accent); outline-offset: var(--bt); }
+:root[data-theme="mono"] .file { font-style: normal; }
+:root[data-theme="mono"] .file input { font-style: normal; }
+:root[data-theme="mono"] .hint, :root[data-theme="mono"] #status { font-style: normal; }
+
+/* starter topics: bracketed, like options on a console */
+:root[data-theme="mono"] .chips button { border-width: 0; padding: 0 1ch; color: var(--muted); font-weight: 500; }
+:root[data-theme="mono"] .chips button::before { content: "["; color: var(--muted); }
+:root[data-theme="mono"] .chips button::after { content: "]"; color: var(--muted); }
+:root[data-theme="mono"] .chips button:hover, :root[data-theme="mono"] .chips button.on { color: var(--accent); background: transparent; }
+:root[data-theme="mono"] .chips button:active { transform: none; }
+
+/* lesson cards: ruled boxes on the grid */
+:root[data-theme="mono"] .cards { gap: var(--lh) 2ch; }
+:root[data-theme="mono"] .cards a { border: var(--bt) solid var(--ink); border-radius: 0; background: transparent; padding: calc(var(--lh) - var(--bt)) calc(2ch - var(--bt)); }
+:root[data-theme="mono"] .cards a:hover { background: var(--paper); border-color: var(--accent); }
+:root[data-theme="mono"] .cards h3 { font-weight: 600; font-size: 1rem; line-height: var(--lh); margin: var(--lh) 0; }
+:root[data-theme="mono"] .tag { font-variant: normal; text-transform: uppercase; font-weight: 800; font-size: .72rem; }
+:root[data-theme="mono"] .tag::before { content: "■ "; }
+
+/* player */
+:root[data-theme="mono"] .player-head h2 { font-style: normal; text-transform: none; letter-spacing: 0; font-size: 1.1rem; }
+:root[data-theme="mono"] #stage { border-radius: 0; box-shadow: 0 0 0 var(--bt) var(--ink); }
+:root[data-theme="mono"] #stage svg { font-family: "JetBrains Mono", ui-monospace, monospace; }
+:root[data-theme="mono"] #caption { font-size: 1.05rem; line-height: calc(1.5 * var(--lh)); margin: calc(1.5 * var(--lh)) 0 var(--lh); }
+:root[data-theme="mono"] #caption .you { font-variant: normal; text-transform: uppercase; font-weight: 800; color: var(--accent); }
+:root[data-theme="mono"] #dots span { border-radius: 0; border-width: var(--bt); border-color: var(--muted); }
+:root[data-theme="mono"] #dots .now { background: var(--accent); border-color: var(--accent); }
+:root[data-theme="mono"] #unmute { border-radius: 0; background: var(--ink); color: var(--bg); box-shadow: 4px 4px 0 var(--accent); }
+:root[data-theme="mono"] #voiceos { text-transform: uppercase; font-size: .75rem; letter-spacing: .06em; }
+:root[data-theme="mono"] .lbl.code { border-radius: 0; border: var(--bt) solid var(--ink); }
+:root[data-theme="mono"][data-theme] body[data-view="player"][data-focus="1"] #stage { box-shadow: none; }
+
+/* theme switch in the header */
+#theme { font-size: .78rem; padding: .15em .7em; color: var(--muted); }
+:root[data-theme="mono"] #voice { max-width: 34ch; }

@@ -67,6 +67,9 @@ body[data-view="library"] #player, body[data-view="player"] #library { display: 
 
 #caption { min-height: 3.2em; margin: 1rem 0 .4rem; font-size: 1.25rem; text-align: center; }
 #caption .you { color: var(--yellow); font-variant: small-caps; }
+#caption .sources { display: block; margin-top: .5rem; font-size: .8rem; color: var(--muted); }
+#caption .sources a { color: var(--muted); }
+.tag.history { color: var(--yellow); } .tag.geography { color: #5CD0B3; }
 body[data-mode="planning"] #caption, body[data-mode="asking"] #caption { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .45; } }
 
@@ -80,6 +83,8 @@ body[data-mode="planning"] #caption, body[data-mode="asking"] #caption { animati
 #status { color: var(--muted); font-style: italic; font-size: .9rem; }
 #progress { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #focus[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
+#voice { font: inherit; font-size: .9rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: .35em .5em; max-width: 15rem; }
+#voice:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* focus view: nothing but the canvas, a large caption and progress. Space pauses, F or Esc leaves. */
 body[data-view="player"][data-focus="1"] header,
@@ -88,6 +93,7 @@ body[data-view="player"][data-focus="1"] #askForm,
 body[data-view="player"][data-focus="1"] #dots,
 body[data-view="player"][data-focus="1"] .bar button:not(#focus, #mic),
 body[data-view="player"][data-focus="1"] #speed,
+body[data-view="player"][data-focus="1"] #voice,
 body[data-view="player"][data-focus="1"] #unmute { display: none; }
 body[data-view="player"][data-focus="1"] { background: var(--stage); }
 body[data-view="player"][data-focus="1"] #player { max-width: none; min-height: 100vh; padding: 2vh 3vw; display: flex; flex-direction: column; justify-content: center; }
@@ -104,8 +110,12 @@ button:hover { border-color: var(--blue); }
   border-color: var(--blue); box-shadow: 0 8px 30px #000a; font-size: 1.05rem; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 input:not([type=file]) { width: 100%; background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: .45em .6em; margin-bottom: .5rem; }
-.file { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .6rem; }
-.file input { display: block; margin-top: .3rem; font-size: .8rem; max-width: 100%; }
+.file { display: block; font-size: .85rem; color: var(--muted); margin: .7rem 0 .9rem; }
+.file input { display: block; margin-top: .45rem; max-width: 100%; font: inherit; font-size: .85rem; font-style: italic; color: var(--muted); cursor: pointer; }
+.file input::file-selector-button { font: inherit; font-style: normal; font-size: .95rem; color: var(--ink); background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 4px; padding: .3em .9em; margin-right: .8em; cursor: pointer; transition: border-color .2s; }
+.file input:hover::file-selector-button { border-color: var(--blue); }
+.file input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
 .hint { font-size: .8rem; color: var(--muted); margin: 0; }
 .lbl.code { margin: 0; padding: .6em .2em; background: #12141a; border: 1px solid var(--rule); border-radius: 6px; text-shadow: none;
   font: 1.45cqw/1.55 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); text-align: left; white-space: pre; }
