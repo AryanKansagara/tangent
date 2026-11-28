@@ -1,15 +1,29 @@
 // A small 3Blue1Brown-style scene: objects live in math coordinates, every change is a tween,
 // and the whole picture is redrawn from state each frame (cheap at lesson scale).
-export const COLORS = {
-  blue: "#58C4DD", teal: "#5CD0B3", green: "#83C167", yellow: "#F4D345", gold: "#F0AC5F", red: "#FC6255",
-  maroon: "#C55F73", purple: "#9A72AC", pink: "#D147BD", white: "#ECECEC", grey: "#888888",
+// Two palettes: 3Blue1Brown on black, and pencil inks on paper for the "sketch" theme. draw() picks one.
+const PALETTES = {
+  dark: {
+    colors: { blue: "#58C4DD", teal: "#5CD0B3", green: "#83C167", yellow: "#F4D345", gold: "#F0AC5F", red: "#FC6255",
+      maroon: "#C55F73", purple: "#9A72AC", pink: "#D147BD", white: "#ECECEC", grey: "#888888" },
+    bg: "#0b0b0e", ink: "#ECECEC", axis: "#BBBBBB", faint: "#888888", future: "#777777", grid: "#29ABCA",
+    sea: "#0f151a", seaEdge: "#2a3540", grat: "#1c2730", land: "#232b31", landEdge: "#4a5864",
+  },
+  sketch: {
+    colors: { blue: "#2f5fd0", teal: "#1f8a7a", green: "#2f9e6a", yellow: "#b8860b", gold: "#c2701e", red: "#d4442e",
+      maroon: "#9c2f4a", purple: "#6b4fa0", pink: "#b43a8a", white: "#1f1b16", grey: "#8a7f6c" },
+    bg: "#f6f0e2", ink: "#1f1b16", axis: "#5a5246", faint: "#8a7f6c", future: "#a89d88", grid: "#2f5fd0",
+    sea: "#ece4cf", seaEdge: "#bfb39a", grat: "#e0d6bf", land: "#f8f3e7", landEdge: "#8a7f6c",
+  },
 };
+let TH = PALETTES.dark;
+export let COLORS = TH.colors;
 const W = 1600, H = 900, SAMPLES = 240, CREATE_MS = 1000, MORPH_MS = 900;
 const DEFAULT_COLOR = { axes: "grey", plot: "blue", dot: "yellow", vector: "yellow", line: "white", circle: "teal", polygon: "green", tex: "white", text: "white", grid: "blue", array: "yellow", code: "yellow", node: "blue", edge: "grey", map: "grey", region: "red", route: "gold", timeline: "gold" };
 const DRAWN = ["axes", "plot", "dot", "vector", "line", "circle", "polygon", "tex", "text", "grid", "array", "code", "node", "edge", "map", "region", "route", "timeline"];
 const NUMERIC = ["x", "y", "at", "from", "to", "r", "points", "samples", "size", "matrix", "center", "zoom", "span", "year"];
 const LAYER = { map: 0, region: 1, timeline: 3 }; // drawing order; everything else is 2
-const BG = "#0b0b0e", INK = "#ECECEC", NODE_R = 42;
+let BG = TH.bg, INK = TH.ink;
+const NODE_R = 42;
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2); // manim's "smooth"-ish
 const lerp = (a, b, t) =>
@@ -222,6 +236,8 @@ export class Scene {
   }
 
   draw() {
+    TH = PALETTES[document.documentElement.dataset.theme === "sketch" ? "sketch" : "dark"];
+    COLORS = TH.colors; BG = TH.bg; INK = TH.ink;
     let svg = "";
     this.proj = this.projection();
     const list = [...this.objs.values()].sort((a, b) => (LAYER[a.op] ?? 2) - (LAYER[b.op] ?? 2));
@@ -338,7 +354,7 @@ export class Scene {
         `<rect x="${x}" y="${y}" width="${box}" height="${box}" rx="8" fill="${tint ?? BG}" fill-opacity="${tint ? 0.3 : 1}" stroke="${tint ?? INK}" stroke-width="${3 * (1 + o.pulse)}"/>` +
         `<text x="${x + box / 2}" y="${y + box / 2 + cell * 0.13}" text-anchor="middle" font-size="${cell * 0.38}" fill="${INK}">${esc(val)}</text>`;
       inSwap ? (moving += cellSvg) : (g += cellSvg);
-      g += `<text x="${left(k) + box / 2}" y="${top + box + 26}" text-anchor="middle" font-size="20" fill="#888888">${k}</text>`;
+      g += `<text x="${left(k) + box / 2}" y="${top + box + 26}" text-anchor="middle" font-size="20" fill="${TH.faint}">${k}</text>`;
     });
     for (const [label, i] of Object.entries(o.ptr)) { // named arrows under the index row
       const x = left(i) + box / 2, y = top + box + 40;
@@ -356,9 +372,9 @@ export class Scene {
       land: feats ? path({ type: "FeatureCollection", features: feats }) : "",
     };
     const m = this.mapCache, a = o.p * o.alpha;
-    return `<g opacity="${a}"><path d="${m.sphere}" fill="#0f151a" stroke="#2a3540" stroke-width="1.5"/>` +
-      `<path d="${m.grat}" fill="none" stroke="#1c2730" stroke-width="1"/>` +
-      `<path d="${m.land}" fill="#232b31" stroke="#4a5864" stroke-width="1" stroke-linejoin="round"/></g>`;
+    return `<g opacity="${a}"><path d="${m.sphere}" fill="${TH.sea}" stroke="${TH.seaEdge}" stroke-width="1.5"/>` +
+      `<path d="${m.grat}" fill="none" stroke="${TH.grat}" stroke-width="1"/>` +
+      `<path d="${m.land}" fill="${TH.land}" stroke="${TH.landEdge}" stroke-width="1" stroke-linejoin="round"/></g>`;
   }
 
   routeSvg(o, c, sw, glow) {
@@ -381,18 +397,18 @@ export class Scene {
     const s = o.spec, [a, b] = s.span ?? [0, 100], x0 = W * 0.06, x1 = W * 0.94, y = H * 0.9, p = o.p;
     const X = (yr) => x0 + ((yr - a) / (b - a || 1)) * (x1 - x0), now = s.year;
     let g = `<g opacity="${o.alpha}"><rect x="0" y="${y - 70}" width="${W}" height="${H - y + 70}" fill="${BG}" opacity="${0.88 * p}"/>` +
-      `<path d="M${x0},${y}H${x1}" stroke="#BBBBBB" stroke-width="2.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - p}"/>`;
+      `<path d="M${x0},${y}H${x1}" stroke="${TH.axis}" stroke-width="2.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - p}"/>`;
     if (now != null) g += `<path d="M${x0},${y}H${Math.max(x0, Math.min(x1, X(now)))}" stroke="${c}" stroke-width="5" opacity="${p}"/>`;
     const step = niceStep(b - a) * 2;
     for (let t = Math.ceil(a / step) * step; t <= b; t += step)
-      g += `<path d="M${X(t)},${y - 6}V${y + 6}" stroke="#888" stroke-width="2" opacity="${p}"/><text x="${X(t)}" y="${y + 30}" text-anchor="middle" font-size="18" fill="#888" opacity="${p}">${yearText(t)}</text>`;
+      g += `<path d="M${X(t)},${y - 6}V${y + 6}" stroke="${TH.faint}" stroke-width="2" opacity="${p}"/><text x="${X(t)}" y="${y + 30}" text-anchor="middle" font-size="18" fill="${TH.faint}" opacity="${p}">${yearText(t)}</text>`;
     const rowEnd = [-Infinity, -Infinity]; // two rows of labels; each goes in the first row it fits without overlapping
     (s.events ?? []).filter((e) => e.year >= a && e.year <= b).sort((m, n) => m.year - n.year).forEach((e) => {
       const ex = X(e.year), half = String(e.label).length * 5.6 + 8, past = now == null || e.year <= now;
       const row = rowEnd[0] <= ex - half ? 0 : rowEnd[1] <= ex - half ? 1 : rowEnd[0] <= rowEnd[1] ? 0 : 1;
       rowEnd[row] = ex + half;
       g += `<circle cx="${ex}" cy="${y}" r="7" fill="${past ? c : BG}" stroke="${c}" stroke-width="2.5" opacity="${p}"/>` +
-        `<text x="${ex}" y="${row ? y + 80 : y + 56}" text-anchor="middle" font-size="21" fill="${past ? INK : "#777"}" opacity="${p}">${esc(e.label)}</text>`;
+        `<text x="${ex}" y="${row ? y + 80 : y + 56}" text-anchor="middle" font-size="21" fill="${past ? INK : TH.future}" opacity="${p}">${esc(e.label)}</text>`;
     });
     if (now != null) {
       const cx = Math.max(x0, Math.min(x1, X(now)));
@@ -422,14 +438,14 @@ export class Scene {
     let g = "";
     const sx = niceStep(x1 - x0), sy = niceStep(y1 - y0);
     if (o.spec.grid) {
-      for (let x = Math.ceil(x0 / sx) * sx; x <= x1; x += sx) g += `<line x1="${this.sx(x)}" y1="0" x2="${this.sx(x)}" y2="${H}" stroke="#29ABCA" stroke-opacity="${0.25 * p * a}" stroke-width="1.5"/>`;
-      for (let y = Math.ceil(y0 / sy) * sy; y <= y1; y += sy) g += `<line x1="0" y1="${this.sy(y)}" x2="${W}" y2="${this.sy(y)}" stroke="#29ABCA" stroke-opacity="${0.25 * p * a}" stroke-width="1.5"/>`;
+      for (let x = Math.ceil(x0 / sx) * sx; x <= x1; x += sx) g += `<line x1="${this.sx(x)}" y1="0" x2="${this.sx(x)}" y2="${H}" stroke="${TH.grid}" stroke-opacity="${0.25 * p * a}" stroke-width="1.5"/>`;
+      for (let y = Math.ceil(y0 / sy) * sy; y <= y1; y += sy) g += `<line x1="0" y1="${this.sy(y)}" x2="${W}" y2="${this.sy(y)}" stroke="${TH.grid}" stroke-opacity="${0.25 * p * a}" stroke-width="1.5"/>`;
     }
-    const axis = `stroke="#BBBBBB" stroke-width="2.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - p}" opacity="${a}"`;
+    const axis = `stroke="${TH.axis}" stroke-width="2.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - p}" opacity="${a}"`;
     g += `<path d="M0,${oy}H${W}" ${axis}/><path d="M${ox},${H}V0" ${axis}/>`;
-    const tick = (x, y, t) => `<text x="${x}" y="${y}" fill="#BBBBBB" opacity="${p * a}" font-size="22" text-anchor="middle">${esc(+t.toFixed(4))}</text>`;
-    for (let x = Math.ceil(x0 / sx) * sx; x <= x1; x += sx) if (Math.abs(x) > 1e-9) g += `<line x1="${this.sx(x)}" y1="${oy - 7}" x2="${this.sx(x)}" y2="${oy + 7}" stroke="#BBBBBB" stroke-width="2" opacity="${p * a}"/>` + tick(this.sx(x), oy + 32, x);
-    for (let y = Math.ceil(y0 / sy) * sy; y <= y1; y += sy) if (Math.abs(y) > 1e-9) g += `<line x1="${ox - 7}" y1="${this.sy(y)}" x2="${ox + 7}" y2="${this.sy(y)}" stroke="#BBBBBB" stroke-width="2" opacity="${p * a}"/>` + tick(ox - 30, this.sy(y) + 8, y);
+    const tick = (x, y, t) => `<text x="${x}" y="${y}" fill="${TH.axis}" opacity="${p * a}" font-size="22" text-anchor="middle">${esc(+t.toFixed(4))}</text>`;
+    for (let x = Math.ceil(x0 / sx) * sx; x <= x1; x += sx) if (Math.abs(x) > 1e-9) g += `<line x1="${this.sx(x)}" y1="${oy - 7}" x2="${this.sx(x)}" y2="${oy + 7}" stroke="${TH.axis}" stroke-width="2" opacity="${p * a}"/>` + tick(this.sx(x), oy + 32, x);
+    for (let y = Math.ceil(y0 / sy) * sy; y <= y1; y += sy) if (Math.abs(y) > 1e-9) g += `<line x1="${ox - 7}" y1="${this.sy(y)}" x2="${ox + 7}" y2="${this.sy(y)}" stroke="${TH.axis}" stroke-width="2" opacity="${p * a}"/>` + tick(ox - 30, this.sy(y) + 8, y);
     return g;
   }
 

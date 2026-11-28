@@ -1,21 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="sketch">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tangent</title>
   <link rel="stylesheet" href="/vendor/katex/katex.min.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/mono.css">
+  <link rel="stylesheet" href="/sketch.css">
+  <!-- look before first paint: ?theme=serif|mono|sketch, else the remembered choice, else the server's default -->
+  <script>try { const t = new URLSearchParams(location.search).get("theme") ?? localStorage.getItem("tangent.theme"); if (t === "serif") delete document.documentElement.dataset.theme; else if (t === "mono" || t === "sketch") document.documentElement.dataset.theme = t; } catch {}</script>
+  <script src="/vendor/rough-notation/rough-notation.iife.js"></script>
   <script src="/vendor/katex/katex.min.js"></script>
   <script src="/vendor/mathjs/math.js"></script>
   <script src="/vendor/d3/d3.min.js"></script>
   <script src="/vendor/topojson/topojson-client.min.js"></script>
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/marks.js"></script>
 </head>
 <body data-mode="idle" data-view="library">
   <header>
     <h1><a href="#/">Tangent</a></h1>
     <p class="subtitle">Point at anything. Go off on a tangent whenever you want.</p>
+    <button id="theme" type="button" title="Switch look: serif, mono or sketch">Look</button>
     <span id="voiceos" title="Connected to the Tangent server; VoiceOS commands arrive here">VoiceOS</span>
   </header>
 
@@ -53,7 +60,7 @@
     </div>
     <div id="stage">
       <svg viewBox="0 0 1600 900" role="img" aria-label="Lesson canvas">
-        <defs><filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        <defs><filter id="pencil" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter><filter id="glow"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
         <g id="content"></g>
       </svg>
       <div id="overlay"></div>

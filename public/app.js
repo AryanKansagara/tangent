@@ -133,7 +133,7 @@ function setMode(mode, status = "") {
   $("#status").textContent = status;
   $("#play").textContent = mode === "playing" ? "Pause" : "Play";
 }
-const caption = (html) => ($("#caption").innerHTML = html);
+const caption = (html) => ($("#caption").innerHTML = html ? `<span class="line">${html}</span>` : ""); // inline, so pencil marks follow the words
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 function dots() {
@@ -225,6 +225,8 @@ function start(lesson) {
   // Replies to old guesses are dropped so the prediction can be answered afresh; tangents you asked for stay.
   lesson.beats = lesson.beats.filter((b) => b.aside !== "answer");
   lesson.beats.forEach((b) => { delete b.skipped; delete b._applied; });
+  lesson.questions ??= []; // the bundled demo and older saved lessons don't have these
+  lesson.predictions ??= [];
   S.lesson = lesson;
   S.i = 0;
   $("#title").textContent = lesson.title;
@@ -298,7 +300,10 @@ async function interrupt(text) {
     }, (o) => {
       if (S.lesson !== lesson) return;
       if (o.verdict) {
-        if (kind === "answer") lesson.predictions.push({ q: beat.predict, a: text, verdict: o.verdict });
+        if (kind === "answer") {
+          lesson.predictions.push({ q: beat.predict, a: text, verdict: o.verdict });
+          dispatchEvent(new CustomEvent("tangent:verdict", { detail: o.verdict })); // the sketch theme marks it
+        }
         for (let k = 0; k < (o.skip ?? 0); k++) if (lesson.beats[at + k]) lesson.beats[at + k].skipped = true;
       } else if (o.say) {
         addBeat(lesson, at++, { ...o, aside: kind });
@@ -466,6 +471,18 @@ document.addEventListener("keydown", (e) => {
   else if (e.code === "Escape" && document.body.dataset.focus) setFocus(false);
 });
 try { if (localStorage.getItem("tangent.focus")) setFocus(true); } catch {}
+
+// ---------- look: serif (default), mono or sketch, remembered per browser; the button shows the current one
+const THEMES = ["sketch", "serif", "mono"], themeNow = () => document.documentElement.dataset.theme || "serif"; // sketch is the default (set in index.html)
+const syncTheme = () => ($("#theme").textContent = `Look: ${themeNow()}`);
+$("#theme").onclick = () => {
+  const next = THEMES[(THEMES.indexOf(themeNow()) + 1) % THEMES.length];
+  if (next === "serif") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("tangent.theme", next); } catch {}
+  syncTheme();
+  scene.draw(); // the canvas has its own palette per look
+};
+syncTheme();
 
 // Chrome won't play audio on a page nobody has clicked, and voice-started lessons never click. Ask once.
 if (!navigator.userActivation?.hasBeenActive) {

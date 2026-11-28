@@ -1,0 +1,82 @@
+/* "Sketch" theme, after the Rough Notation / Strunk demo: cream ruled paper with a red margin line, Instrument Serif
+   italic headings, Fraunces text, Caveat handwriting for asides, JetBrains Mono for small labels, and pencil marks
+   (marks.js) that draw themselves as the lesson moves. Applies only when <html data-theme="sketch">. */
+@font-face { font-family: "Fraunces"; font-weight: 100 900; src: url(/vendor/fraunces/fraunces-latin-wght-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Fraunces"; font-weight: 100 900; font-style: italic; src: url(/vendor/fraunces/fraunces-latin-wght-italic.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Instrument Serif"; font-style: italic; src: url(/vendor/instrument/instrument-serif-latin-400-italic.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Instrument Serif"; src: url(/vendor/instrument/instrument-serif-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Caveat"; font-weight: 600; src: url(/vendor/caveat/caveat-latin-600-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(/vendor/jbm/jetbrains-mono-latin-500-normal.woff2) format("woff2"); font-display: swap; }
+
+:root[data-theme="sketch"] {
+  --bg: #f3ecdc; --paper: #fbf6ea; --ink: #1f1b16; --muted: #8a7f6c; --rule: #d8ccb2;
+  --red: #d4442e; --blue: #2f5fd0; --green: #2f9e6a; --yellow: #b8860b; --stage: #f6f0e2;
+}
+:root[data-theme="sketch"] body {
+  color: var(--ink);
+  font: 400 17px/1.7 "Fraunces", Georgia, serif; font-variation-settings: "opsz" 24, "SOFT" 50;
+  background: radial-gradient(120% 90% at 30% 10%, #ffffff8c, transparent 60%), repeating-linear-gradient(0deg, #1f1b1605 0 2px, transparent 2px 4px), var(--bg);
+  background-attachment: fixed;
+}
+:root[data-theme="sketch"] body::before { content: ""; position: fixed; top: 0; bottom: 0; left: clamp(18px, 4vw, 60px); width: 1px; background: #d4442e59; pointer-events: none; }
+
+/* header and headings */
+:root[data-theme="sketch"] header { border-bottom: 1px solid var(--rule); padding-left: clamp(32px, 6vw, 90px); }
+:root[data-theme="sketch"] h1 { font: italic 400 2.3rem/1 "Instrument Serif", serif; font-variant: normal; letter-spacing: -.01em; }
+:root[data-theme="sketch"] .subtitle { font: italic 400 1.15rem/1.2 "Instrument Serif", serif; color: var(--muted); }
+:root[data-theme="sketch"] h2 { font: 600 .72rem/1 "JetBrains Mono", monospace; font-variant: normal; text-transform: uppercase; letter-spacing: .16em; color: var(--red); }
+:root[data-theme="sketch"] #teachForm h2 { font: italic 400 2.4rem/1.15 "Instrument Serif", serif; text-transform: none; letter-spacing: -.01em; color: var(--ink); margin-bottom: 1rem; display: inline-block; }
+:root[data-theme="sketch"] .player-head h2 { font: italic 400 1.6rem/1.2 "Instrument Serif", serif; text-transform: none; letter-spacing: 0; color: var(--ink); display: inline-block; }
+:root[data-theme="sketch"] .back, :root[data-theme="sketch"] .hint, :root[data-theme="sketch"] #status { font: 600 1.05rem/1.2 "Caveat", cursive; color: var(--blue); font-style: normal; }
+:root[data-theme="sketch"] #status { display: inline-block; transform: rotate(-1.5deg); }
+:root[data-theme="sketch"] #voiceos, :root[data-theme="sketch"] #progress, :root[data-theme="sketch"] #speed { font: 500 .72rem/1 "JetBrains Mono", monospace; letter-spacing: .04em; color: var(--muted); }
+
+/* controls: light paper buttons with soft ink borders, like the demo's tool row */
+:root[data-theme="sketch"] button, :root[data-theme="sketch"] #voice, :root[data-theme="sketch"] .file input::file-selector-button {
+  font: 500 .78rem/1 "JetBrains Mono", monospace; letter-spacing: .02em; color: var(--muted);
+  background: #ffffff59; border: 1px solid #1f1b161f; border-radius: 6px; padding: .55em .75em;
+}
+:root[data-theme="sketch"] button:hover, :root[data-theme="sketch"] .file input:hover::file-selector-button { color: var(--ink); border-color: #1f1b1655; }
+:root[data-theme="sketch"] .ask-row button, :root[data-theme="sketch"] #focus[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+:root[data-theme="sketch"] #unmute { background: var(--ink); color: var(--bg); border-color: var(--ink); box-shadow: 0 8px 24px #1f1b1630; }
+:root[data-theme="sketch"] #mic.on { color: var(--red); border-color: var(--red); }
+:root[data-theme="sketch"] input:not([type=file]) { background: #fffdf6; color: var(--ink); border: 1px solid #1f1b1626; border-radius: 6px; font: 400 1rem/1.4 "Fraunces", serif; }
+:root[data-theme="sketch"] .ask-row input:not([type=file]) { font-size: 1.2rem; }
+:root[data-theme="sketch"] input::placeholder { color: #a89d88; font-style: italic; }
+:root[data-theme="sketch"] button:focus-visible, :root[data-theme="sketch"] input:focus-visible, :root[data-theme="sketch"] #voice:focus-visible,
+:root[data-theme="sketch"] .cards a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+:root[data-theme="sketch"] .file { font: 600 1.05rem/1.2 "Caveat", cursive; color: var(--blue); }
+:root[data-theme="sketch"] .file input { font: 500 .78rem/1 "JetBrains Mono", monospace; font-style: normal; color: var(--muted); }
+
+/* starter topics and filters: words on the page, not pills; marks.js circles the one you point at */
+:root[data-theme="sketch"] .chips button { background: none; border: none; border-radius: 0; padding: .3em .55em; font: italic 400 1.05rem/1.3 "Fraunces", serif; color: var(--ink); letter-spacing: 0; }
+:root[data-theme="sketch"] #filter button { font: 500 .74rem/1 "JetBrains Mono", monospace; font-style: normal; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+:root[data-theme="sketch"] .chips button.on { color: var(--red); }
+
+/* lesson cards: index cards */
+:root[data-theme="sketch"] .cards a { background: #fffdf6; border: 1px solid #1f1b1614; border-radius: 3px; box-shadow: 0 1px 0 #1f1b160d, 0 10px 24px -18px #1f1b1666; }
+:root[data-theme="sketch"] .cards a:hover { border-color: #1f1b1614; }
+:root[data-theme="sketch"] .cards h3 { font: italic 400 1.45rem/1.15 "Instrument Serif", serif; }
+:root[data-theme="sketch"] .cards small { font: 500 .7rem/1 "JetBrains Mono", monospace; color: var(--muted); }
+:root[data-theme="sketch"] .tag { font: 600 .68rem/1 "JetBrains Mono", monospace; font-variant: normal; text-transform: uppercase; letter-spacing: .16em; color: var(--red); }
+:root[data-theme="sketch"] .tag.math { color: var(--blue); } :root[data-theme="sketch"] .tag.cs { color: var(--green); }
+:root[data-theme="sketch"] .tag.history { color: var(--red); } :root[data-theme="sketch"] .tag.geography { color: #1f8a7a; }
+:root[data-theme="sketch"] .cards .empty { font: 600 1.2rem/1.3 "Caveat", cursive; color: var(--blue); }
+
+/* the canvas is a sheet of paper; marks.js keeps its pencil lines boiling */
+:root[data-theme="sketch"] #stage { background: var(--stage); border-radius: 3px; box-shadow: 0 0 0 1px #1f1b161a, 0 18px 40px -24px #1f1b1680; }
+:root[data-theme="sketch"] #stage svg { font-family: "Caveat", cursive; }
+:root[data-theme="sketch"] #content { filter: url(#pencil); }
+:root[data-theme="sketch"] .lbl { font-family: "Caveat", cursive; text-shadow: 0 0 6px var(--stage), 0 0 3px var(--stage); }
+:root[data-theme="sketch"] .lbl .katex { font-size: .9em; }
+:root[data-theme="sketch"] .lbl.code { background: #fffdf6; border: 1px solid #1f1b1626; color: var(--ink); font-family: "JetBrains Mono", monospace; }
+
+/* captions: the line being spoken, set in Fraunces, with room for the pencil underneath */
+:root[data-theme="sketch"] #caption { font: 400 1.35rem/1.9 "Fraunces", serif; font-variation-settings: "opsz" 48, "SOFT" 50; margin: 1.4rem auto .8rem; max-width: 40em; }
+:root[data-theme="sketch"] #caption .you { font: 600 1.4rem/1 "Caveat", cursive; color: var(--blue); font-variant: normal; }
+:root[data-theme="sketch"] #caption strong { font-weight: 600; color: var(--red); }
+:root[data-theme="sketch"] #caption .sources, :root[data-theme="sketch"] #caption .sources a { font: 500 .72rem/1.4 "JetBrains Mono", monospace; color: var(--muted); }
+:root[data-theme="sketch"] #dots span { border-color: var(--muted); }
+:root[data-theme="sketch"] #dots .now { background: var(--red); border-color: var(--red); }
+:root[data-theme="sketch"] #dots .aside { border-color: var(--blue); }
+:root[data-theme="sketch"] body[data-view="player"][data-focus="1"] { background: var(--bg); }

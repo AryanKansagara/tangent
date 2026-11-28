@@ -184,10 +184,12 @@ async function tts(text: string, voiceId: string | null = null, backup = false):
   }), { headers: { "content-type": "audio/wav", "cache-control": "no-store" } });
 }
 
-const STATIC: Record<string, string> = { "/": "index.html", "/app.js": "app.js", "/scene.js": "scene.js", "/style.css": "style.css", "/demo.json": "demo.json" };
+const STATIC: Record<string, string> = { "/": "index.html", "/app.js": "app.js", "/scene.js": "scene.js", "/style.css": "style.css", "/mono.css": "mono.css", "/sketch.css": "sketch.css", "/marks.js": "marks.js", "/demo.json": "demo.json" };
 const VENDOR: [string, string][] = [
   ["/vendor/katex/", "katex/dist"], ["/vendor/mathjs/", "mathjs/lib/browser"], ["/vendor/fonts/", "latex.css/fonts"],
-  ["/vendor/d3/", "d3/dist"], ["/vendor/topojson/", "topojson-client/dist"], ["/vendor/atlas/", "world-atlas"],
+  ["/vendor/d3/", "d3/dist"], ["/vendor/jbm/", "@fontsource/jetbrains-mono/files"],
+  ["/vendor/fraunces/", "@fontsource-variable/fraunces/files"], ["/vendor/instrument/", "@fontsource/instrument-serif/files"],
+  ["/vendor/caveat/", "@fontsource/caveat/files"], ["/vendor/rough-notation/", "rough-notation/lib"], ["/vendor/topojson/", "topojson-client/dist"], ["/vendor/atlas/", "world-atlas"],
 ];
 
 // Historical borders: aourednik/historical-basemaps (GPL-3.0), one world snapshot per listed year.
@@ -279,6 +281,9 @@ Bun.serve({
       }
     }
     const file = STATIC[pathname];
+    // TANGENT_THEME=mono|sketch overrides the default look (sketch, set in index.html) for this server.
+    if (file === "index.html" && /^(mono|sketch)$/.test(process.env.TANGENT_THEME ?? ""))
+      return new Response((await Bun.file(`${import.meta.dir}/public/${file}`).text()).replace(/<html lang="en"[^>]*>/, `<html lang="en" data-theme="${process.env.TANGENT_THEME}">`), { headers: { "content-type": "text/html;charset=utf-8" } });
     if (file) return new Response(Bun.file(`${import.meta.dir}/public/${file}`));
     // Vendored libraries, served locally so the demo works offline.
     for (const [prefix, dir] of VENDOR) {

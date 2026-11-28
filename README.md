@@ -30,6 +30,8 @@ echo "GEMINI_API_KEY=AIza..." >> .env       # narrator: Google's Gemini voices (
 bun start                       # http://localhost:3141
 ```
 
+The default look is "sketch" (paper, pencil marks that draw themselves as the lesson moves); the **Look** button in the header switches to serif or mono, and `?theme=` sets it.
+
 `http://localhost:3141/?demo` plays a bundled lesson with no API call: an offline fallback for demos.
 
 ## Connect VoiceOS
