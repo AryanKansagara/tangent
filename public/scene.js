@@ -5,9 +5,10 @@ export const COLORS = {
   maroon: "#C55F73", purple: "#9A72AC", pink: "#D147BD", white: "#ECECEC", grey: "#888888",
 };
 const W = 1600, H = 900, SAMPLES = 240, CREATE_MS = 1000, MORPH_MS = 900;
-const DEFAULT_COLOR = { axes: "grey", plot: "blue", dot: "yellow", vector: "yellow", line: "white", circle: "teal", polygon: "green", tex: "white", text: "white", grid: "blue", array: "yellow", code: "yellow", node: "blue", edge: "grey" };
-const DRAWN = ["axes", "plot", "dot", "vector", "line", "circle", "polygon", "tex", "text", "grid", "array", "code", "node", "edge"];
-const NUMERIC = ["x", "y", "at", "from", "to", "r", "points", "samples", "size", "matrix"];
+const DEFAULT_COLOR = { axes: "grey", plot: "blue", dot: "yellow", vector: "yellow", line: "white", circle: "teal", polygon: "green", tex: "white", text: "white", grid: "blue", array: "yellow", code: "yellow", node: "blue", edge: "grey", map: "grey", region: "red", route: "gold", timeline: "gold" };
+const DRAWN = ["axes", "plot", "dot", "vector", "line", "circle", "polygon", "tex", "text", "grid", "array", "code", "node", "edge", "map", "region", "route", "timeline"];
+const NUMERIC = ["x", "y", "at", "from", "to", "r", "points", "samples", "size", "matrix", "center", "zoom", "span", "year"];
+const LAYER = { map: 0, region: 1, timeline: 3 }; // drawing order; everything else is 2
 const BG = "#0b0b0e", INK = "#ECECEC", NODE_R = 42;
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2); // manim's "smooth"-ish
@@ -30,6 +31,42 @@ export function sample(fn, domain) {
   });
 }
 
+// ---------- geography data: today's countries (Natural Earth, via world-atlas) and historical borders by year
+let modern = null, onData = () => {};
+const borders = new Map(); // requested year -> features (null while loading)
+fetch("/vendor/atlas/countries-110m.json").then((r) => r.json())
+  .then((t) => { modern = topojson.feature(t, t.objects.countries).features; onData(); }).catch(() => {});
+function featuresFor(year) {
+  if (year == null) return modern;
+  const k = String(Math.round(year));
+  if (!borders.has(k)) {
+    borders.set(k, null);
+    fetch(`/api/borders/${k}`).then((r) => (r.ok ? r.json() : null))
+      .then((g) => { borders.set(k, g?.features ?? modern); onData(); })
+      .catch(() => { borders.set(k, modern); onData(); });
+  }
+  return borders.get(k);
+}
+const nameOf = (f) => f.properties.name ?? f.properties.NAME ?? "";
+// "Han Dynasty" should find "Han", "United States" should find "United States of America".
+const core = (n) => String(n).toLowerCase().replace(/\b(the|of|empire|kingdom|dynasty|sultanate|caliphate)\b/g, " ").replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+function edits(a, b) { // Levenshtein distance, for spelling variants like Khwarazm / Khwarezm
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function sameName(a, b) {
+  const x = core(a), y = core(b);
+  if (!x || !y) return false;
+  return x === y || x.startsWith(y + " ") || y.startsWith(x + " ") || (Math.min(x.length, y.length) >= 7 && edits(x, y) <= (Math.min(x.length, y.length) >= 10 ? 2 : 1));
+}
+const plain = (t) => String(t).replace(/\\(?:text|mathrm|textbf)\{([^}]*)\}/g, "$1").replace(/[{}$]/g, ""); // map labels are words
+const yearText = (y) => (y < 0 ? `${Math.round(-y)} BC` : `${Math.round(y)}`);
+
 function niceStep(span) {
   const raw = span / 10, p = 10 ** Math.floor(Math.log10(raw));
   return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw);
@@ -45,11 +82,27 @@ export class Scene {
     this.speed = 1;
     this.raf = 0;
     this.waiters = [];
+    this.proj = null; // set while a map is on screen: positions are then [longitude, latitude]
+    this.mapCache = {};
+    onData = () => { this.mapCache = {}; this.draw(); };
   }
 
   sx = (x) => ((x - this.frame.x[0]) / (this.frame.x[1] - this.frame.x[0])) * W;
   sy = (y) => H - ((y - this.frame.y[0]) / (this.frame.y[1] - this.frame.y[0])) * H;
-  pt = (p) => [this.sx(p[0]), this.sy(p[1])];
+  pt = (p) => {
+    if (!this.proj) return [this.sx(p[0]), this.sy(p[1])];
+    const q = this.proj(p);
+    return q ?? [NaN, NaN];
+  };
+
+  /** The map's projection: Natural Earth, centred on spec.center, zoom 1 = whole world. */
+  projection() {
+    const m = [...this.objs.values()].find((o) => o.op === "map");
+    if (!m) return null;
+    const { center = [0, 0], zoom = 1 } = m.spec;
+    this.baseScale ??= d3.geoNaturalEarth1().fitExtent([[30, 30], [W - 30, H - 30]], { type: "Sphere" }).scale();
+    return d3.geoNaturalEarth1().rotate([-center[0], 0]).center([0, center[1]]).scale(this.baseScale * zoom).translate([W / 2, H / 2]);
+  }
 
   /** Apply one beat's actions; resolves when its animations finish. */
   run(actions = []) {
@@ -104,6 +157,7 @@ export class Scene {
     for (const [k, v] of Object.entries(a)) if (k !== "op" && k !== "id" && k !== "swap" && v !== undefined) next[k] = v;
     if (o.op === "plot" && (a.fn || a.domain)) next.samples = sample(next.fn, next.domain ?? this.frame.x);
     for (const k of NUMERIC) if (next[k] !== undefined && o.spec[k] !== undefined && next[k] !== o.spec[k]) {
+      if (k === "year" && o.op !== "timeline") continue; // a map's year switches borders at once
       this.tween(o.spec, k, o.spec[k], next[k], MORPH_MS);
       delete next[k];
     }
@@ -151,6 +205,7 @@ export class Scene {
     for (const o of this.objs.values()) o.html?.remove();
     this.objs.clear();
     this.frame = { x: [-8, 8], y: [-4.5, 4.5] };
+    this.proj = null;
     this.draw();
     this.waiters.splice(0).forEach((r) => r());
   }
@@ -168,7 +223,9 @@ export class Scene {
 
   draw() {
     let svg = "";
-    for (const o of this.objs.values()) {
+    this.proj = this.projection();
+    const list = [...this.objs.values()].sort((a, b) => (LAYER[a.op] ?? 2) - (LAYER[b.op] ?? 2));
+    for (const o of list) {
       const s = o.spec, c = COLORS[s.color] ?? COLORS.white, p = o.p;
       const sw = 4 * (1 + o.pulse * 1.2);
       const glow = o.pulse ? ` filter="url(#glow)"` : "";
@@ -228,6 +285,16 @@ export class Scene {
         for (let k = -12; k <= 12; k++) d += `M${T(k, -12)}L${T(k, 12)}M${T(-12, k)}L${T(12, k)}`;
         svg += `<path d="${d}" stroke="${c}" stroke-width="1.5" fill="none" opacity="${0.5 * p * o.alpha}"/>`;
       } else if (o.op === "array") svg += this.arraySvg(o, c);
+      else if (o.op === "map") svg += this.mapSvg(o);
+      else if (o.op === "timeline") svg += this.timelineSvg(o, c);
+      else if (o.op === "region" && this.proj) {
+        const m = list.find((x) => x.op === "map"), feats = (featuresFor(m?.spec.year) ?? []).filter((f) => (s.countries ?? []).some((n) => sameName(nameOf(f), n)));
+        if (feats.length) {
+          const fc = { type: "FeatureCollection", features: feats };
+          svg += `<path d="${d3.geoPath(this.proj)(fc) ?? ""}" fill="${c}" fill-opacity="${0.45 * p * o.alpha}" stroke="${c}" stroke-width="${2 * (1 + o.pulse)}" stroke-opacity="${o.alpha}"${glow}/>`;
+          label = [d3.geoCentroid(fc), [0, 0]];
+        }
+      } else if (o.op === "route" && s.points?.length > 1) svg += this.routeSvg(o, c, sw, glow);
       else if (o.op === "node") {
         const [x, y] = this.pt(s.at ?? [0, 0]);
         svg += `<g opacity="${o.alpha}"><circle cx="${x}" cy="${y}" r="${NODE_R * Math.min(1, p * 1.2)}" fill="${s.fill ? c : BG}" fill-opacity="${s.fill ? 0.35 : 1}" stroke="${c}" stroke-width="${sw}"${glow}/>` +
@@ -248,7 +315,8 @@ export class Scene {
       if (o.op === "code") this.placeCode(o, c);
       else if (o.op === "edge") continue; // its label is drawn in the SVG
       if (o.op === "tex" || o.op === "text") this.placeHtml(o, s.at, s.pos, o.op === "tex" ? s.tex : null, s.text, c);
-      else if (s.label && label) this.placeHtml(o, label[0], null, s.label, null, c, label[1]);
+      else if (s.label && label) this.placeHtml(o, label[0], null, this.proj ? null : s.label, this.proj ? plain(s.label) : null, c, label[1]); // map labels are words, not maths
+      else if (s.label && o.op === "route") this.placeHtml(o, s.points[Math.floor(s.points.length / 2)], null, null, plain(s.label), c, [12, -12]);
     }
     this.svg.querySelector("#content").innerHTML = svg;
   }
@@ -278,6 +346,60 @@ export class Scene {
         `<text x="${x}" y="${y + 74}" text-anchor="middle" font-size="27" font-style="italic" fill="${COLORS.gold}">${esc(label)}</text>`;
     }
     return g + moving + "</g>";
+  }
+
+  mapSvg(o) {
+    const s = o.spec, feats = featuresFor(s.year) ?? modern, path = d3.geoPath(this.proj);
+    const key = `${s.center}|${s.zoom}|${s.year}|${!!feats}`; // country outlines are expensive: rebuild only when the view changes
+    if (this.mapCache.key !== key) this.mapCache = {
+      key, sphere: path({ type: "Sphere" }), grat: path(d3.geoGraticule10()),
+      land: feats ? path({ type: "FeatureCollection", features: feats }) : "",
+    };
+    const m = this.mapCache, a = o.p * o.alpha;
+    return `<g opacity="${a}"><path d="${m.sphere}" fill="#0f151a" stroke="#2a3540" stroke-width="1.5"/>` +
+      `<path d="${m.grat}" fill="none" stroke="#1c2730" stroke-width="1"/>` +
+      `<path d="${m.land}" fill="#232b31" stroke="#4a5864" stroke-width="1" stroke-linejoin="round"/></g>`;
+  }
+
+  routeSvg(o, c, sw, glow) {
+    const s = o.spec, pts = s.points.map(this.pt).filter((q) => Number.isFinite(q[0]) && Number.isFinite(q[1]));
+    if (pts.length < 2) return "";
+    const seg = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])), total = seg.reduce((x, y) => x + y, 0) || 1;
+    // the traveller: the point p of the way along the route, and the direction it is heading
+    let left = total * o.p, i = 0;
+    while (i < seg.length - 1 && left > seg[i]) left -= seg[i++];
+    const f = seg[i] ? Math.min(1, left / seg[i]) : 1, A = pts[i], B = pts[i + 1];
+    const tip = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f], ang = Math.atan2(B[1] - A[1], B[0] - A[0]);
+    const w = sw * (s.size ?? 1), L = 14 + w * 2.5;
+    const d = `M${pts[0]}` + pts.slice(1, i + 1).map((q) => `L${q}`).join("") + `L${tip}`;
+    return `<g opacity="${o.alpha}"${glow}><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${s.dashed ? `stroke-dasharray="${w * 3} ${w * 2.5}"` : ""}/>` +
+      `<path d="M${tip}L${[tip[0] - L * Math.cos(ang - 0.45), tip[1] - L * Math.sin(ang - 0.45)]}L${[tip[0] - L * Math.cos(ang + 0.45), tip[1] - L * Math.sin(ang + 0.45)]}Z" fill="${c}"/></g>`;
+  }
+
+  /** A strip of years along the bottom of the canvas: events, and a cursor at `year` that glides. */
+  timelineSvg(o, c) {
+    const s = o.spec, [a, b] = s.span ?? [0, 100], x0 = W * 0.06, x1 = W * 0.94, y = H * 0.9, p = o.p;
+    const X = (yr) => x0 + ((yr - a) / (b - a || 1)) * (x1 - x0), now = s.year;
+    let g = `<g opacity="${o.alpha}"><rect x="0" y="${y - 70}" width="${W}" height="${H - y + 70}" fill="${BG}" opacity="${0.88 * p}"/>` +
+      `<path d="M${x0},${y}H${x1}" stroke="#BBBBBB" stroke-width="2.5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${1 - p}"/>`;
+    if (now != null) g += `<path d="M${x0},${y}H${Math.max(x0, Math.min(x1, X(now)))}" stroke="${c}" stroke-width="5" opacity="${p}"/>`;
+    const step = niceStep(b - a) * 2;
+    for (let t = Math.ceil(a / step) * step; t <= b; t += step)
+      g += `<path d="M${X(t)},${y - 6}V${y + 6}" stroke="#888" stroke-width="2" opacity="${p}"/><text x="${X(t)}" y="${y + 30}" text-anchor="middle" font-size="18" fill="#888" opacity="${p}">${yearText(t)}</text>`;
+    const rowEnd = [-Infinity, -Infinity]; // two rows of labels; each goes in the first row it fits without overlapping
+    (s.events ?? []).filter((e) => e.year >= a && e.year <= b).sort((m, n) => m.year - n.year).forEach((e) => {
+      const ex = X(e.year), half = String(e.label).length * 5.6 + 8, past = now == null || e.year <= now;
+      const row = rowEnd[0] <= ex - half ? 0 : rowEnd[1] <= ex - half ? 1 : rowEnd[0] <= rowEnd[1] ? 0 : 1;
+      rowEnd[row] = ex + half;
+      g += `<circle cx="${ex}" cy="${y}" r="7" fill="${past ? c : BG}" stroke="${c}" stroke-width="2.5" opacity="${p}"/>` +
+        `<text x="${ex}" y="${row ? y + 80 : y + 56}" text-anchor="middle" font-size="21" fill="${past ? INK : "#777"}" opacity="${p}">${esc(e.label)}</text>`;
+    });
+    if (now != null) {
+      const cx = Math.max(x0, Math.min(x1, X(now)));
+      g += `<path d="M${cx},${y - 10}l-10,-16h20z" fill="${c}" opacity="${p}"/>` +
+        `<text x="${Math.min(W - 70, Math.max(70, cx))}" y="${y - 32}" text-anchor="middle" font-size="30" font-weight="bold" fill="${c}" opacity="${p}">${yearText(now)}</text>`;
+    }
+    return g + "</g>";
   }
 
   placeCode(o, c) {

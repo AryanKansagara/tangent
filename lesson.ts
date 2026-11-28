@@ -10,6 +10,8 @@ const MODEL = "claude-opus-5-5";
 const REPLY_MODEL = process.env.TANGENT_REPLY_MODEL ?? "claude-haiku-5-5";
 // Fast mode: same model, ~2.5x output speed at 2x price. TANGENT_SPEED=standard turns it off.
 let fast = process.env.TANGENT_SPEED !== "standard";
+// Lesson plans may look facts up (history and geography); TANGENT_WEB_SEARCH=off disables it.
+let search = process.env.TANGENT_WEB_SEARCH !== "off";
 
 const Color = z.enum(["blue", "teal", "green", "yellow", "gold", "red", "maroon", "purple", "pink", "white", "grey"]);
 const Pos = z.enum(["top", "bottom", "left", "right", "center", "top-left", "top-right", "bottom-left", "bottom-right"]);
@@ -17,7 +19,7 @@ const Pt = z.array(z.number()).describe("[x, y] in the current coordinate frame"
 
 // One flat action shape; the renderer ignores fields an op doesn't use.
 const Action = z.object({
-  op: z.enum(["axes", "plot", "dot", "vector", "line", "circle", "polygon", "grid", "array", "code", "node", "edge", "tex", "text", "update", "highlight", "remove", "clear"]),
+  op: z.enum(["axes", "plot", "dot", "vector", "line", "circle", "polygon", "grid", "array", "code", "node", "edge", "map", "region", "route", "timeline", "tex", "text", "update", "highlight", "remove", "clear"]),
   id: z.string().describe("Stable name. Reusing an existing id with a drawing op, or op=update, morphs it smoothly."),
   x: z.array(z.number()).optional().describe("axes: [xmin, xmax]"),
   y: z.array(z.number()).optional().describe("axes: [ymin, ymax]"),
@@ -29,7 +31,13 @@ const Action = z.object({
   from: Pt.optional(),
   to: Pt.optional(),
   r: z.number().optional().describe("circle radius in x units"),
-  points: z.array(Pt).optional().describe("polygon vertices"),
+  points: z.array(Pt).optional().describe("polygon vertices; route waypoints in travel order"),
+  center: Pt.optional().describe("map: [longitude, latitude] at the middle of the view; update it to pan"),
+  zoom: z.number().optional().describe("map: 1 = whole world, ~2.5 a continent, ~5 a large country, ~10 a small region; update it to zoom"),
+  countries: z.array(z.string()).optional().describe("region: names of countries (today) or polities (in the map's year) to shade"),
+  span: z.array(z.number()).optional().describe("timeline: [first year, last year]; negative years are BC; update it to zoom in time"),
+  events: z.array(z.object({ year: z.number(), label: z.string() })).optional().describe("timeline: up to 6 events, labels of 1-3 words"),
+  year: z.number().optional().describe("timeline: where the 'now' marker sits (it glides when updated); map: show borders as they were in this year"),
   values: z.array(z.union([z.number(), z.string()])).optional().describe("array: cell contents"),
   marks: z.array(z.number()).optional().describe("array: cell indices highlighted in `color` (e.g. being compared)"),
   done: z.array(z.number()).optional().describe("array: cell indices shown green (sorted / settled / found)"),
@@ -43,7 +51,7 @@ const Action = z.object({
   text: z.string().optional().describe("text content; code: the source (newline separated, max ~10 lines); node: its label"),
   label: z.string().optional().describe("short KaTeX label next to a dot/vector/plot; edge: plain-text weight"),
   pos: Pos.optional().describe("tex/text/code: anchor on screen instead of at"),
-  size: z.number().optional().describe("tex/text scale, 1 = normal"),
+  size: z.number().optional().describe("tex/text scale, 1 = normal; route: line thickness, 1 = normal, up to 4 for big flows"),
   color: Color.optional(),
   fill: z.boolean().optional().describe("shade the inside of circle/polygon/node, or the area under a plot"),
   dashed: z.boolean().optional(),
@@ -54,10 +62,14 @@ const Beat = z.object({
   actions: z.array(z.unknown()),
   predict: z.string().optional().describe("If set, after narrating, the lesson pauses and asks the learner this prediction question out loud."),
 });
-const PlanMeta = z.object({ title: z.string(), subject: z.enum(["math", "cs", "other"]) });
+const PlanMeta = z.object({
+  title: z.string(),
+  subject: z.enum(["math", "cs", "history", "geography", "other"]),
+  sources: z.array(z.object({ title: z.string(), url: z.string() })).max(4).default([]),
+});
 const ReplanMeta = z.object({ verdict: z.enum(["correct", "partly", "wrong", "not_a_prediction"]), skip: z.number().int().min(0).max(3).default(0) });
 
-const SYSTEM = `You are Tangent, a teacher of mathematics and computer science who explains ideas the way 3Blue1Brown does: visual intuition first, symbols second, one idea at a time, building on what is already on screen.
+const SYSTEM = `You are Tangent, a teacher of mathematics, computer science, history and geography who explains ideas the way 3Blue1Brown does: visual intuition first, symbols and names second, one idea at a time, building on what is already on screen.
 
 You produce a lesson as BEATS. Each beat has narration ("say") and scene actions that play while it is spoken.
 
@@ -73,12 +85,22 @@ Computer-science ops (stay in the default frame, do not use axes):
 - code: a short code block; update its "line" as you trace execution. It is about 6 units wide and sits at the screen edge named by pos ("left" or "right"), so keep everything else in the other half: e.g. code at pos "right" with the array centred at x = -3.5 and at most 7 cells.
 - node / edge: circles with labels and connections between node ids, for trees, graphs, linked lists, call stacks. Recolour nodes with update as an algorithm visits them; keep nodes at least 1.6 units apart.
 
-Any op: update (change fields of an existing id; positions, matrices, pointers and plots glide), highlight (pulse an id), remove, clear.
+Geography and history ops:
+- map: a world map. While a map is on screen every position (at, from, to, points) is [longitude, latitude], east and north positive; do not use axes with a map. Set center and zoom to frame the story, and update them to fly somewhere else. Set year to show the borders of that time (snapshots exist for many years from 3000 BC to 2010; leave year out for today's borders).
+- region: shade countries by name. Without a map year use today's country names in English (e.g. "France", "United States of America", "Democratic Republic of the Congo"); with a map year use the polities of that time (e.g. "Roman Empire", "Han", "Mongol Empire", "Ottoman Empire", "Inca Empire"); names are matched loosely. If unsure the name exists, draw a polygon with fill:true in [lon, lat] instead.
+- dot with a label: a city, battle, port or mountain at [lon, lat]. On maps, labels are plain words (no LaTeX) of 1-3 words.
+- route: a path along waypoints that draws itself with an arrowhead moving along it: trade routes, voyages, campaigns, migrations, rivers. Use 4-12 waypoints that follow real geography (around coasts, through passes). size for thickness when it represents an amount; dashed for sea routes if you want to tell them apart.
+- timeline: a strip of years along the bottom of the canvas with labelled events and a "now" marker at year. Update year to move time forward; when a map with year is also shown, update the map's year in the same beat so the borders follow. Keep the bottom fifth of the map free of important labels when a timeline is showing.
+
+Any op: update (change fields of an existing id; positions, matrices, pointers, plots, map views and timeline years glide), highlight (pulse an id), remove, clear.
 
 STYLE
 - 6 to 10 beats for a new lesson. Narration is spoken aloud: short, warm, concrete; never read formulas or code symbol by symbol.
 - Every beat changes the picture. Prefer updating existing objects over drawing new ones; the motion is where the intuition lives.
 - For algorithms and data structures, trace one small concrete example step by step (6-8 elements), one step per beat, and only then state the general rule or complexity.
+- For history, tell a story of causes and consequences, still in 1-2 spoken sentences per beat: one event per beat, moving the timeline and the map together, with people and places named. The predict beat asks "what do you think happened next?" at a turning point.
+- For geography, start zoomed out to show where something is, then fly in; show why (rivers, mountains, climate, trade) rather than listing facts.
+- Facts must be right. For history and geography you may use web_search (at most 2 searches) to check dates, places and numbers before writing; never search for maths or computer science. List what you used in the header's sources.
 - Keep the canvas uncluttered: about 8 objects at most; remove what is no longer needed. Put equations at pos "top" or "bottom" and code at the side so nothing covers the drawing.
 - Colour has meaning: one colour per concept, kept throughout.
 - Include exactly one "predict" beat around the middle: ask the learner to guess what happens next before you show it. The beat after it should reveal the answer.
@@ -97,9 +119,9 @@ export function plan(topic: string, context: string, file: { name: string; type:
     text: `Teach: ${topic || "the main idea of the attached material"}\n\n` +
       (context ? `What the learner was looking at:\n${context}\n\n` : "") +
       (history ? `Learner history:\n${history}\n\n` : "") +
-      `Header line: {"title": short lesson title, "subject": "math" | "cs" | "other"}. Then the beats.`,
+      `Header line: {"title": short lesson title, "subject": "math" | "cs" | "history" | "geography" | "other", "sources": [{"title", "url"}] (pages you searched, else [])}. Then the beats.`,
   });
-  return stream(PlanMeta, content, "medium");
+  return stream(PlanMeta, content, "medium", MODEL, true);
 }
 
 export function replan(args: {
@@ -119,9 +141,10 @@ export function replan(args: {
 }
 
 /** Yields the validated header object, then each beat, as Claude writes them. */
-async function* stream(meta: z.ZodType, content: Anthropic.Beta.BetaContentBlockParam[], effort: "low" | "medium", model = MODEL): AsyncGenerator<Line> {
+async function* stream(meta: z.ZodType, content: Anthropic.Beta.BetaContentBlockParam[], effort: "low" | "medium", model = MODEL, lookup = false): AsyncGenerator<Line> {
   const opus = model === MODEL;
-  for (const speed of fast && opus ? (["fast", "standard"] as const) : (["standard"] as const)) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const speed = fast && opus ? "fast" : "standard", web = lookup && search;
     let started = false, first = true, buf = "";
     const parse = function* (line: string): Generator<Line> {
       line = line.trim();
@@ -145,6 +168,7 @@ async function* stream(meta: z.ZodType, content: Anthropic.Beta.BetaContentBlock
         max_tokens: 16000,
         // Opus: fast mode, or server-side refusal fallbacks at standard speed. Haiku has neither, but can skip thinking.
         ...(!opus ? { thinking: { type: "disabled" as const } } : speed === "fast" ? { speed: "fast" as const } : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+        ...(web ? { tools: [{ type: "web_search_20260209" as const, name: "web_search" as const, max_uses: 2 }] } : {}),
         system: SYSTEM,
         output_config: { effort },
         messages: [{ role: "user", content }],
@@ -160,12 +184,10 @@ async function* stream(meta: z.ZodType, content: Anthropic.Beta.BetaContentBlock
       if (final.stop_reason === "refusal") throw new Error("Claude declined to make this lesson.");
       return;
     } catch (e) {
-      // Fast mode has its own rate limit and may not be enabled for every account: fall back once, quietly.
-      if (speed === "fast" && !started && e instanceof Anthropic.APIError && (e.status === 429 || e.status === 400 || e.status === 403)) {
-        console.warn(`[lesson] fast mode unavailable (${e.status}); using standard speed`);
-        fast = false;
-        continue;
-      }
+      // Fast mode (own rate limit) and web search may not be enabled for every account: drop them, quietly.
+      const declined = !started && e instanceof Anthropic.APIError && (e.status === 429 || e.status === 400 || e.status === 403);
+      if (declined && speed === "fast") { console.warn(`[lesson] fast mode unavailable (${e.status}); using standard speed`); fast = false; continue; }
+      if (declined && web) { console.warn(`[lesson] web search unavailable (${e.status}); planning without it`); search = false; continue; }
       throw e;
     }
   }

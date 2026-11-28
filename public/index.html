@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/vendor/katex/katex.min.js"></script>
   <script src="/vendor/mathjs/math.js"></script>
+  <script src="/vendor/d3/d3.min.js"></script>
+  <script src="/vendor/topojson/topojson-client.min.js"></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body data-mode="idle" data-view="library">
@@ -21,7 +23,7 @@
     <form id="teachForm">
       <h2>What do you want to understand?</h2>
       <div class="ask-row">
-        <input id="topic" placeholder="Why is merge sort O(n log n)?" autocomplete="off" aria-label="Topic">
+        <input id="topic" placeholder="Why did the Roman Empire split in two?" autocomplete="off" aria-label="Topic">
         <button type="submit">Teach me</button>
       </div>
       <label class="file">or start from a paper, screenshot or code <input id="file" type="file" accept="application/pdf,image/png,image/jpeg,image/webp"></label>
@@ -36,6 +38,8 @@
           <button type="button" data-subject="" class="on">All</button>
           <button type="button" data-subject="math">Maths</button>
           <button type="button" data-subject="cs">Computer science</button>
+          <button type="button" data-subject="history">History</button>
+          <button type="button" data-subject="geography">Geography</button>
         </nav>
       </div>
       <ul id="lessons" class="cards"></ul>
@@ -61,6 +65,7 @@
       <button id="slower" type="button" aria-label="Slower">−</button>
       <span id="speed">1.00×</span>
       <button id="faster" type="button" aria-label="Faster">+</button>
+      <select id="voice" aria-label="Narrator voice" title="Narrator voice"></select>
       <button id="focus" type="button" title="Focus view: just the canvas and captions (F)" aria-pressed="false">Focus</button>
       <div id="dots" aria-hidden="true"></div>
       <span id="progress"></span>

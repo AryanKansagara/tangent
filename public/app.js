@@ -16,16 +16,41 @@ const audio = new Map(); // text -> <audio>, created ahead of time so the browse
 let narrator = true, playing = null;
 fetch("/api/tts").then((r) => (narrator = r.status !== 501)).catch(() => {});
 
+// The narrator's voice, chosen in the player bar and remembered per browser ("" = the server's default).
+let voiceId = "";
+try { voiceId = localStorage.getItem("tangent.voice") ?? ""; } catch {}
+
 function audioFor(text) {
   if (!narrator || !text) return null;
-  let a = audio.get(text);
+  const key = `${voiceId}|${text}`;
+  let a = audio.get(key);
   if (!a || a.error || a.ended || a.currentTime > 0) { // fresh element per playthrough; repeats come from the server's cache
-    a = new Audio(`/api/tts?t=${encodeURIComponent(text)}`);
+    a = new Audio(`/api/tts?t=${encodeURIComponent(text)}${voiceId ? `&v=${encodeURIComponent(voiceId)}` : ""}`);
     a.preload = "auto";
-    audio.set(text, a);
+    audio.set(key, a);
   }
   return a;
 }
+
+async function loadVoices() {
+  let list;
+  try { list = await (await fetch("/api/voices")).json(); } catch { return; }
+  if (!list.voices?.length) return void ($("#voice").hidden = true);
+  if (!list.voices.some((v) => v.id === voiceId)) voiceId = list.default;
+  const opt = (v) => `<option value="${esc(v.id)}"${v.id === voiceId ? " selected" : ""}>${esc(v.name)} · ${esc(v.note)}</option>`;
+  const g = list.voices.filter((v) => v.provider === "gemini"), e = list.voices.filter((v) => v.provider === "elevenlabs");
+  $("#voice").innerHTML =
+    (g.length ? `<optgroup label="Gemini${list.geminiReady ? "" : " (out of quota for now: a similar ElevenLabs voice stands in)"}">${g.map(opt).join("")}</optgroup>` : "") +
+    (e.length ? `<optgroup label="ElevenLabs">${e.map(opt).join("")}</optgroup>` : "");
+}
+$("#voice").onchange = () => {
+  voiceId = $("#voice").value;
+  try { localStorage.setItem("tangent.voice", voiceId); } catch {}
+  const t = S.lesson?.beats[S.i];
+  prefetch(t?.say, t?.predict, S.lesson?.beats[S.i + 1]?.say); // upcoming lines in the new voice
+  if (S.mode !== "playing") speak("Hi. This is how I'll sound."); // a short preview
+};
+loadVoices();
 const prefetch = (...texts) => texts.forEach((t) => audioFor(t));
 
 function speak(text) {
@@ -182,7 +207,7 @@ async function teach(topic, context = "", file = null) {
   try {
     await stream("/api/plan", { topic, context, file }, (o) => {
       if (S.lesson !== lesson) return;
-      if (o.title) { lesson.title = o.title; lesson.subject = o.subject; $("#title").textContent = o.title; }
+      if (o.title) { lesson.title = o.title; lesson.subject = o.subject; lesson.sources = o.sources ?? []; $("#title").textContent = o.title; }
       else if (o.say) addBeat(lesson, lesson.beats.length, o);
     }, ac.signal);
     save(lesson);
@@ -297,7 +322,8 @@ async function finish() {
   if (!lesson?.beats.length) return setMode("idle");
   setMode("done", "Lesson complete. It's saved in your library.");
   dots();
-  caption("<em>That's the idea.</em>");
+  const src = (lesson.sources ?? []).filter((x) => /^https?:\/\//.test(x.url)); // facts it looked up, so you can check them
+  caption("<em>That's the idea.</em>" + (src.length ? `<small class="sources">Sources: ${src.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(" · ")}</small>` : ""));
   lesson.completed = true;
   save(lesson);
   const g = S.gen;
@@ -346,10 +372,12 @@ function control(action) {
 }
 
 // ---------- library and routing (#/ = library, #/l/<id> = a lesson)
-const SUBJECT = { math: "Maths", cs: "Computer science", other: "Other" };
+const SUBJECT = { math: "Maths", cs: "Computer science", history: "History", geography: "Geography", other: "Other" };
 const STARTERS = [
   "Why is e^(iπ) = −1?", "What does a determinant really measure?", "Why does the chain rule work?",
   "How does binary search work?", "Why is merge sort O(n log n)?", "How does Dijkstra's algorithm find shortest paths?",
+  "Why did the Silk Road matter?", "How did the Mongol Empire get so big?", "What started World War I?",
+  "Why is the Nile so important to Egypt?", "Why are there deserts at 30° latitude?",
 ];
 $("#starters").innerHTML = STARTERS.map((t) => `<button type="button" data-topic="${esc(t)}">${esc(t)}</button>`).join("");
 $("#starters").onclick = (e) => { const b = e.target.closest("[data-topic]"); if (b) teach(b.dataset.topic); };
