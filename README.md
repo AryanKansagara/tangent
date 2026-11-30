@@ -304,7 +304,7 @@ Historical borders come from [historical-basemaps](https://github.com/aourednik/
 
 Built for the Can Tutor Hackathon by:
 - Aryan Kansagara
-- Ritu Raj Sharma
+- [Ritu Raj Sharma](https://github.com/Ritu-Raj-Sharma)
 - Fares Islam
 
 ---
